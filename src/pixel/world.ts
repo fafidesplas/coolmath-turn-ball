@@ -770,7 +770,8 @@ export class PixelWorld {
         this.px(x0 - 1, y0 - 1, INK, w + 6, 11);
         this.px(x0, y0, home ? '#fff7ea' : '#3b2a48', w + 4, 9);
         if (!home) { this.px(x0, y0, INK); this.px(x0 + w + 3, y0, INK); this.px(x0, y0 + 8, INK); this.px(x0 + w + 3, y0 + 8, INK); }
-        pixText(g, label, x0 + 2, y0 + 2, home ? INK : '#fff7ea');
+        // Dark digits need a light outline (a dark one would fill them in).
+        pixText(g, label, x0 + 2, y0 + 2, home ? INK : '#fff7ea', home ? '#fff7ea' : INK);
       }
       if (s.daze) {
         for (let i = 0; i < 3; i++) {

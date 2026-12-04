@@ -8,7 +8,7 @@
 // The crowd stands far behind and is drawn at half size.
 import { sfx } from '../audio';
 import { pxsfx } from '../pixel/pxsfx';
-import { FEET, atlasImage, drawPiece, drawPlayer, tagFrame, tagLen, type Kit, type Look } from '../pixel/sprites';
+import { A, FEET, atlasImage, drawPiece, drawPlayer, tagFrame, tagLen, type Kit, type Look } from '../pixel/sprites';
 
 export let W = 240, H = 135;
 const floorCanvas = document.createElement('canvas');
@@ -48,6 +48,12 @@ let camX = 8.6;
 /** The camera position used for drawing: snapped to whole pixels on the play line, so the floor and the
  * players move together while the camera pans (no shimmer). */
 let camXs = 8.6;
+/**
+ * Top view: the full court is the pack's top-down half court plus its mirror image (484 x 229 scene pixels,
+ * the same 15 px per meter along the court and 11.1 across as the 3x3 edition). camL is its left edge on screen.
+ */
+const TOP = { cx: 242, k: 15.11, cy: 114, ky: 11.1, kz: 14.4, oy: 4, w: 484 };
+let camL = 0;
 let shakeT = 0;
 let netT = 0;
 export const view = {
@@ -57,6 +63,11 @@ export const view = {
   speed: 1,
   /** Drawn over the scene each frame (pips over a player). */
   overlay: null as ((g: CanvasRenderingContext2D) => void) | null,
+  /**
+   * side: the 2.5D side view (a camera beside the court). top: the 3x3 pixel edition's look, the court seen from
+   * above with side-view sprites, for the full court (the camera pans along it).
+   */
+  mode: 'side' as 'side' | 'top',
   /** Drawn on the floor, under the players (routes, rings). */
   underlay: null as ((g: CanvasRenderingContext2D) => void) | null,
 };
@@ -67,6 +78,7 @@ export const setCamH = (h: number) => { camH = h; };
 const scaleAt = (z: number) => F / (ZCAM - z);
 const horizon = () => FEET_Y - camH * PPM;
 export function proj(x: number, z: number, h = 0) {
+  if (view.mode === 'top') return { x: TOP.cx + (x - 14) * TOP.k - camL, y: TOP.oy + TOP.cy + (z - Z0) * TOP.ky - h * TOP.kz, s: PPM };
   const s = scaleAt(z);
   return { x: W / 2 + (x - camXs) * s, y: horizon() + (camH - h) * s, s };
 }
@@ -143,6 +155,21 @@ export const fans: Ent[] = Array.from({ length: 22 }, (_, i) => {
   face(f, i % 3 !== 0);
   return f;
 });
+/** Where each fan stands in the side view (kept to come back from the top view). */
+const sideSpot = new WeakMap<Ent, { x: number; z: number }>();
+/** Put the crowd where the view shows it: along the far side in both views (two staggered rows). */
+export function layoutFans() {
+  fans.forEach((f, i) => {
+    if (!sideSpot.has(f)) sideSpot.set(f, { x: f.x, z: f.z });
+    if (view.mode === 'top') {
+      // Two staggered rows behind the far sideline (a row in front would hide the near corner).
+      const back = i % 2 === 0, k = Math.floor(i / 2), n = Math.ceil(fans.length / 2);
+      f.x = 0.6 + (k + (back ? 0 : 0.5)) * (COURT.len / n);
+      f.z = back ? -1.7 : -1.0;
+      face(f, f.x < COURT.len / 2);
+    } else { const p = sideSpot.get(f)!; f.x = p.x; f.z = p.z; }
+  });
+}
 /** Switch to the full court (5v5): 28 m, two hoops, the crowd along the whole far side. */
 export function setFullCourt() {
   COURT.full = true;
@@ -455,8 +482,26 @@ function drawBall() {
 // an offscreen canvas and reused until the camera moves a whole pixel or changes height.
 const bg = document.createElement('canvas');
 let bgKey = '';
+/** The full court seen from above: the pack's half court, mirrored for the left half (built once). */
+let courtTop: HTMLCanvasElement | null = null;
+function topCourt() {
+  if (courtTop) return courtTop;
+  const p = A.p.court, src = atlasImage();
+  const c = document.createElement('canvas');
+  c.width = TOP.w; c.height = p[3];
+  const cc = c.getContext('2d')!;
+  cc.imageSmoothingEnabled = false;
+  cc.save(); cc.translate(p[2], 0); cc.scale(-1, 1); cc.drawImage(src, p[0], p[1], p[2], p[3], 0, 0, p[2], p[3]); cc.restore();
+  cc.drawImage(src, p[0], p[1], p[2], p[3], TOP.w - p[2], 0, p[2], p[3]);
+  return (courtTop = c);
+}
+function drawTopGround() {
+  g.fillStyle = '#3b2c47';
+  g.fillRect(0, 0, W, H);
+  g.drawImage(topCourt(), -camL, TOP.oy);
+}
 function drawBackground() {
-  const key = `${camXs}|${camH}|${D0}|${FEET_Y}|${W}|${H}|${COURT.len}`;
+  const key = `${view.mode}|${camL}|${camXs}|${camH}|${D0}|${FEET_Y}|${W}|${H}|${COURT.len}`;
   if (key !== bgKey) {
     bgKey = key;
     if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; }
@@ -464,12 +509,30 @@ function drawBackground() {
     g = bg.getContext('2d')!;
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, W, H);
-    drawSky();
-    drawFence();
-    drawFloor();
+    if (view.mode === 'top') drawTopGround();
+    else { drawSky(); drawFence(); drawFloor(); }
     g = main;
   }
   g.drawImage(bg, 0, 0);
+}
+
+/** An atlas crop, optionally mirrored. */
+function crop(k: string, x: number, y: number, flip: boolean) {
+  const p = A.p[k];
+  if (!flip) { g.drawImage(atlasImage(), p[0], p[1], p[2], p[3], Math.round(x), Math.round(y), p[2], p[3]); return; }
+  g.save(); g.translate(Math.round(x) + p[2], Math.round(y)); g.scale(-1, 1); g.drawImage(atlasImage(), p[0], p[1], p[2], p[3], 0, 0, p[2], p[3]); g.restore();
+}
+/** Top view: the stand behind the baseline (as in the 3x3, mirrored at the left end). */
+function drawTopStand(hp: Hoop) {
+  const r = proj(hp.x, hp.z, hp.h);
+  if (hp.dir > 0) crop('stand', r.x - 6, r.y - 26, false);
+  else crop('stand', r.x + 6 - A.p.stand[2], r.y - 26, true);
+}
+/** Top view: rim and net (the net drops a pixel or two for a moment after a make). */
+function drawTopRim(hp: Hoop) {
+  const r = proj(hp.x, hp.z, hp.h);
+  crop('rim', r.x - 8, r.y - 5, hp.dir < 0);
+  crop('net', r.x - 7, r.y - 2 + (netT > 0.3 ? 2 : netT > 0 ? 1 : 0), hp.dir < 0);
 }
 
 export function render() {
@@ -480,18 +543,21 @@ export function render() {
   for (const e of players) if (e.shadow) shadowAt(e.x, e.z, e.h);
   if (ball.free) shadowAt(ball.x, ball.z, ball.h);
   // Depth order: far first. The stand stands at the hoop's depth.
+  const top = view.mode === 'top';
+  if (top) for (const hp of hoops()) drawTopStand(hp);
   const items: { z: number; draw: () => void }[] = [
-    ...fans.map((e) => ({ z: e.z, draw: () => drawFan(e) })),
-    ...hoops().map((hp) => ({ z: hp.z - 0.6, draw: () => drawStand(hp) })),
+    ...fans.map((e) => ({ z: e.z, draw: () => (top ? drawEnt(e) : drawFan(e)) })),
+    ...(top ? [] : hoops().map((hp) => ({ z: hp.z - 0.6, draw: () => drawStand(hp) }))),
     ...players.map((e) => ({ z: e.z, draw: () => drawEnt(e) })),
   ];
   items.sort((a, b) => a.z - b.z).forEach((i) => i.draw());
   // The ball goes behind the front of the rim when it drops through.
   const hs = hoops();
   const through = hs.find((hp) => ball.free && Math.abs(ball.x - hp.x) < RIM_R + 0.1 && ball.h < hp.h + 0.1 && ball.h > hp.h - 0.9);
-  for (const hp of hs) if (hp !== through) drawRimFront(hp);
+  const rim = top ? drawTopRim : drawRimFront;
+  for (const hp of hs) if (hp !== through) rim(hp);
   drawBall();
-  if (through) drawRimFront(through);
+  if (through) rim(through);
   view.overlay?.(g);
   g.restore();
 }
@@ -554,6 +620,7 @@ export function update(dt: number) {
   // Camera: follows the action, slowly.
   camX += (view.goal - camX) * Math.min(1, dt * 3);
   camXs = Math.round(camX * PPM) / PPM;
+  camL = Math.max(0, Math.min(TOP.w - W, Math.round(TOP.cx + (camX - 14) * TOP.k - W / 2)));
   if (shakeT > 0) shakeT -= dt;
   if (netT > 0) netT -= dt;
   // Dribble sound on the floor contacts.

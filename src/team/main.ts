@@ -1,5 +1,8 @@
 // Turn Ball 5v5, playbook mode (page /5v5/). Full court seen from the side, higher and farther than the 1v1
-// camera, ten players; each team attacks its own hoop and brings the ball up after every change of possession. You coach: on offense you call a play seeing their scheme, watch it run, and at its key moment pick
+// camera, ten players; each team attacks its own hoop and brings the ball up after every change of possession.
+// Every change of possession opens with the transition race: both coaches call it blind (push, early three or walk
+// it up against get back, match up or press). If it does not end in a shot or a turnover, the set starts. You
+// coach: on offense you call a play seeing their scheme, watch it run, and at its key moment pick
 // the read that punishes their reaction; on defense you set the scheme and choose the reaction. Eight
 // possessions each, most points wins. Rules and odds: rules.ts (the page shows grades and OPEN / CONTESTED /
 // TOUGH, never percentages).
@@ -10,12 +13,13 @@ import { sfx, unlockAudio } from '../audio';
 import { pxsfx } from '../pixel/pxsfx';
 import { loadAtlas, pixText, releaseIndex } from '../pixel/sprites';
 import {
-  AWAY, H, HOME, HOOP, W, anim, ball, cheer, dribble, ent, face, jump, move, moveThen, players, proj, say, setCamDist, setCamH, setFeetY, setFullCourt, setSize, shake, startScene,
+  AWAY, H, HOME, HOOP, W, anim, ball, cheer, dribble, ent, face, jump, move, moveThen, players, proj, say, layoutFans, setCamDist, setCamH, setFeetY, setFullCourt, setSize, shake, startScene,
   swishNet, throwBall, view, wait, type Ent,
 } from '../duel/scene';
 import {
   AWAY_TEAM, HOME_TEAM, PLAYS, PLAY_INFO, POSSESSIONS, REACTIONS, SCHEMES, SCHEME_INFO, aiPlay, aiReaction, aiRead, aiScheme,
   bestRead, odds, orebChance, playEV, ptsOf, readsFor, type PlayId, type Read, type Scheme, type TP,
+  CHANGE_INFO, T_DEF_INFO, T_OFF, T_OFF_INFO, aiTDef, aiTOff, tBeats, tDefOptions, transEV, transOutcome, type Change, type TDef, type TOff,
 } from './rules';
 
 const rnd = Math.random;
@@ -42,6 +46,7 @@ app.innerHTML = `
     <div class="score"><span class="sc you"><i class="mk home"></i>SUN <b id="s0">0</b></span><span class="to" id="possn"></span><span class="sc them"><b id="s1">0</b> RIVAL<i class="mk away"></i></span></div>
     <a class="modes" href="../menu/">&#9776; MODES</a>
     <button class="cam" id="cam" aria-label="Camera angle"></button>
+    <div class="pcard" id="pcard" role="tooltip" hidden></div>
   </div>
   <div class="cmd" id="cmd">
     <div class="c-head"><span class="c-title" id="ctitle"></span><span class="c-scheme" id="cscheme"></span></div>
@@ -323,18 +328,24 @@ async function formation(off: 0 | 1, sc: Scheme) {
   guard = [0, 1, 2, 3, 4];
   posting.clear();
   const sag = sc === 'zone' ? 2.0 : sc === 'trap' ? 0.5 : 0.9;
-  // The ball first: whoever has it on the new offense hands it to the point guard; after a basket or a
-  // defensive stop the point guard goes and gets it.
-  if (!holder || !O.includes(holder)) {
-    const bx = ball.free ? ball.x : holder ? holder.x : O[0].x, bz = ball.free ? ball.z : holder ? holder.z : O[0].z;
-    await go(O[0], bx, bz, { speed: 8, min: 0.2 });
-    give(O[0]);
-  } else if (holder !== O[0]) await pass(holder, O[0]);
+  await toPointGuard(off);
   // Up the court: everyone runs to his spot at the other end, the point guard dribbling.
   const tasks: Promise<void>[] = [];
   O.forEach((e, i) => tasks.push(go(e, cx(SPOT[i].x), SPOT[i].z, { speed: 7 })));
   D.forEach((e, i) => { const p = guardSpot({ x: cx(SPOT[i].x), z: SPOT[i].z }, i === 0 ? 0.8 : sag); tasks.push(go(e, p.x, p.z, { def: true, speed: 7.5 })); });
   await Promise.all(tasks);
+}
+/**
+ * The ball to the point guard: whoever has it on the new offense hands it to him; after a basket or a turnover
+ * he goes and gets it.
+ */
+async function toPointGuard(off: 0 | 1) {
+  const O = ents[off];
+  if (!holder || !O.includes(holder)) {
+    const bx = ball.free ? ball.x : holder ? holder.x : O[0].x, bz = ball.free ? ball.z : holder ? holder.z : O[0].z;
+    await go(O[0], bx, bz, { speed: 8, min: 0.2 });
+    give(O[0]);
+  } else if (holder !== O[0]) await pass(holder, O[0]);
 }
 const D_ = (off: 0 | 1, i: number) => ents[1 - off][guard[i]];
 
@@ -398,8 +409,10 @@ async function showReaction(p: PlayId, re: string, off: 0 | 1) {
 }
 const swap = (g: number[], a: number, b: number) => { const n = [...g]; [n[a], n[b]] = [n[b], n[a]]; return n; };
 
-/** Play a read out: the passes, a possible pick-off, the shot, the board. Returns the points. */
-async function playRead(rd: Read, sc: Scheme, off: 0 | 1, hIdx: number): Promise<number> {
+/** How a possession ended and what it scored (the end sets up the next transition). */
+interface End { pts: number; end: Change }
+/** Play a read out: the passes, a possible pick-off, the shot, the board. */
+async function playRead(rd: Read, sc: Scheme, off: 0 | 1, hIdx: number): Promise<End> {
   const O = ents[off];
   const od = odds(rd, sc, TEAMS[off], TEAMS[1 - off]);
   let h = O[hIdx];
@@ -407,23 +420,23 @@ async function playRead(rd: Read, sc: Scheme, off: 0 | 1, hIdx: number): Promise
   // Passes: to the passer first if he is not the one holding it, then the risky one to the shooter.
   if (rd.from !== null && O[rd.from] !== h) { await pass(h, O[rd.from]); h = O[rd.from]; }
   if (h !== shooter) {
-    if (rnd() < od.to) { await pickOff(h, shooter, D_(off, rd.who)); return 0; }
+    if (rnd() < od.to) { await pickOff(h, shooter, D_(off, rd.who)); return { pts: 0, end: 'steal' }; }
     await pass(h, shooter, rd.id === 'lob');
     h = shooter;
   }
   const made = rnd() < od.make;
   await shot(shooter, rd.kind, rd.q, made, D_(off, rd.who), rd.id, h === shooter && rd.from === null);
-  if (made) return ptsOf(rd.kind);
+  if (made) return { pts: ptsOf(rd.kind), end: 'made' };
   // Off the rim: an offensive board gives one putback.
   const offBoard = rnd() < orebChance(TEAMS[off], TEAMS[1 - off]);
   const reb = await rebound(off, offBoard);
-  if (!offBoard) return 0;
+  if (!offBoard) return { pts: 0, end: 'board' };
   const putIn = rnd() < 0.5;
   const ri = O.indexOf(reb);
   await shot(reb, 'layup', 'contested', putIn, D_(off, ri), 'putback');
-  if (putIn) return 2;
+  if (putIn) return { pts: 2, end: 'made' };
   await rebound(off, false);
-  return 0;
+  return { pts: 0, end: 'board' };
 }
 
 // ---------------------------------------------------------------- routes on the court
@@ -555,19 +568,36 @@ const drawRoutes = (g: CanvasRenderingContext2D) => { const t = performance.now(
 
 // ---------------------------------------------------------------- camera
 /** Three angles: Mid (the first one), High (default, well above the court) and Top (almost from above). */
-const CAMS = { mid: { h: 9, d: 24, feet: 109, name: 'MID' }, high: { h: 25, d: 40, feet: 87, name: 'HIGH' }, top: { h: 40, d: 60, feet: 91, name: 'TOP' } };
+/**
+ * Views: PIXEL (default) is the 3x3 pixel edition's look, the full court from above; HIGH, TOP and MID are the
+ * side camera at three heights.
+ */
+const CAMS = {
+  pixel: { top: true, h: 0, d: 0, feet: 0, name: 'PIXEL' },
+  high: { top: false, h: 25, d: 40, feet: 87, name: 'HIGH' },
+  top: { top: false, h: 40, d: 60, feet: 91, name: 'TOP' },
+  mid: { top: false, h: 9, d: 24, feet: 109, name: 'MID' },
+};
 type CamKey = keyof typeof CAMS;
-const CAM_ORDER: CamKey[] = ['high', 'top', 'mid'];
-let camKey: CamKey = 'high';
-try { const v = localStorage.getItem('turnball-5v5-cam2'); if (v && v in CAMS) camKey = v as CamKey; } catch { /* no storage */ }
+const CAM_ORDER: CamKey[] = ['pixel', 'high', 'top', 'mid'];
+let camKey: CamKey = 'pixel';
+try { const v = localStorage.getItem('turnball-5v5-cam3'); if (v && v in CAMS) camKey = v as CamKey; } catch { /* no storage */ }
 function applyCam() {
   const c = CAMS[camKey];
-  setCamDist(c.d); setCamH(c.h); setFeetY(c.feet);
-  $('cam').textContent = `CAM: ${c.name}`;
+  view.mode = c.top ? 'top' : 'side';
+  // The top view is as tall as the 3x3 scene; the side views are 16:9.
+  setSize(320, c.top ? 234 : 180);
+  if (!c.top) { setCamDist(c.d); setCamH(c.h); setFeetY(c.feet); }
+  canvas.width = W; canvas.height = H;
+  canvas.getContext('2d')!.imageSmoothingEnabled = false;
+  canvas.setAttribute('aria-label', c.top ? 'The court seen from above: five against five' : 'Side view of a street court: five against five');
+  layoutFans();
+  fit();
+  $('cam').textContent = `VIEW: ${c.name}`;
 }
 $('cam').addEventListener('click', () => {
   camKey = CAM_ORDER[(CAM_ORDER.indexOf(camKey) + 1) % CAM_ORDER.length];
-  try { localStorage.setItem('turnball-5v5-cam2', camKey); } catch { /* no storage */ }
+  try { localStorage.setItem('turnball-5v5-cam3', camKey); } catch { /* no storage */ }
   applyCam();
   sfx.tick();
 });
@@ -577,11 +607,114 @@ const score: [number, number] = [0, 0];
 const possN: [number, number] = [0, 0];
 function hudPoss() { $('possn').textContent = `${Math.min(POSSESSIONS, Math.max(possN[0], possN[1]) + (possN[0] === possN[1] ? 1 : 0))}/${POSSESSIONS}`; }
 
-async function possession(off: 0 | 1) {
+// ---------------------------------------------------------------- transition
+const T_SHORT: Record<TOff | TDef, string> = { push: 'PUSH', early: 'EARLY', walk: 'WALK', back: 'GET BACK', match: 'MATCH UP', press: 'PRESS' };
+/** Where each side runs for its transition call (half-court x: 0 is the midline, 12.4 the attacked rim). */
+function transMoves(off: 0 | 1, call: TOff | TDef): Mv[] {
+  const O = ents[off], D = ents[1 - off];
+  const o = (i: number, x: number, z: number): Mv => ({ e: O[i], x: cx(x), z, def: false });
+  const d = (i: number, x: number, z: number): Mv => ({ e: D[i], x: cx(x), z, def: true });
+  const pg = O[0];
+  switch (call) {
+    case 'push': return [o(0, 5.5, 7.5), o(1, 10.2, 11.6), o(2, 10.2, 3.4), o(3, 2.5, 10.5), o(4, 1.5, 4.5)];
+    case 'early': return [o(0, 5.4, 7.5), o(1, 7.2, 12.2), o(2, 7.2, 2.8), o(3, 5.8, 10.8), o(4, 3.5, 4.2)];
+    case 'walk': return [o(0, 1.0, 7.5), o(1, 3.5, 12.0), o(2, 3.5, 3.0), o(3, 2.0, 10.5), o(4, 2.0, 4.5)];
+    case 'back': return [d(0, 9.0, 7.5), d(1, 10.4, 10.6), d(2, 10.4, 4.4), d(3, 11.6, 9.2), d(4, 11.8, 6.4)];
+    case 'match': return [d(0, 4.6, 7.2), ...[1, 2, 3, 4].map((i) => { const g2 = guardSpot({ x: cx(SPOT[i].x), z: SPOT[i].z }, 0.9); return { e: D[i], x: g2.x, z: g2.z, def: true }; })];
+    case 'press': return [
+      { e: D[0], x: pg.x + dir * 0.9, z: pg.z + 0.5, def: true }, { e: D[1], x: pg.x + dir * 0.6, z: pg.z - 0.9, def: true },
+      d(2, 1.5, 11.5), d(3, 4.0, 3.5), d(4, 8.5, 7.5)];
+  }
+}
+function transMarks(off: 0 | 1, call: TOff | TDef) {
+  marks = transMoves(off, call).map((m) => run(m.e, m, m.def ? C_DEF : C_RUN));
+  rings = [];
+}
+
+/**
+ * The race after the ball changes hands: both coaches call it blind (you pick, the AI has already picked), the
+ * calls are revealed and played. Returns how the possession ended, or null if it goes on into the half-court set.
+ */
+async function transition(off: 0 | 1, c: Change): Promise<End | null> {
+  const you = off === 0;
+  const O = TEAMS[off], D = TEAMS[1 - off];
+  const mk = `<span class="mk ${you ? 'home' : 'away'}"></span>`;
+  guard = [0, 1, 2, 3, 4];
+  posting.clear();
+  clearMarks();
+  idle(`${mk}${you ? 'YOUR BALL' : 'THEIR BALL'}`, CHANGE_INFO[c]);
+  await toPointGuard(off);
+  const defs = tDefOptions(c);
+  const name = (k: string) => (T_SHORT as Record<string, string>)[k];
+  let o: TOff, d: TDef;
+  if (you) {
+    d = aiTDef(c, O, D, rnd());
+    const vs = T_OFF.map((x) => defs.reduce((a, y) => a + transEV(x, y, c, O, D), 0) / defs.length);
+    const gs = grades(vs);
+    o = await ask(`${mk}TRANSITION: YOUR CALL`, `${CHANGE_INFO[c]} They call their defense at the same time.`, T_OFF.map((x, i) => {
+      const b = tBeats('off', x, c, O, D);
+      return { key: x, name: T_OFF_INFO[x].name, big: gs[i], small: b.length ? `BEATS: ${b.map(name).join(' · ')}` : 'SAFE', line: T_OFF_INFO[x].line };
+    }), (k) => transMarks(off, k as TOff)) as TOff;
+  } else {
+    o = aiTOff(c, O, D, rnd());
+    const vs = defs.map((y) => T_OFF.reduce((a, x) => a + transEV(x, y, c, O, D), 0) / T_OFF.length);
+    const gs = grades(vs, true);
+    d = await ask(`${mk}TRANSITION: GET BACK?`, `${CHANGE_INFO[c]} They call their break at the same time.`, defs.map((y, i) => {
+      const b = tBeats('def', y, c, O, D);
+      return { key: y, name: T_DEF_INFO[y].name, big: gs[i], small: b.length ? `STOPS: ${b.map(name).join(' · ')}` : 'NO CLEAN STOP', line: T_DEF_INFO[y].line };
+    }), (k) => transMarks(off, k as TDef)) as TDef;
+  }
+  clearMarks();
+  const out = transOutcome(o, d, c, O);
+  // The reveal: both calls, then the two teams run them.
+  say(`${name(o)} VS ${name(d)}`);
+  idle(`${mk}${name(o)} vs ${name(d)}`, out.line);
+  sfx.clash();
+  const sp = o === 'push' ? 8 : o === 'early' ? 7 : 4.5;
+  await Promise.all([
+    ...transMoves(off, o).map((m) => go(m.e, m.x, m.z, { speed: m.e === holder ? Math.min(sp, 7) : sp })),
+    ...transMoves(off, d).map((m) => go(m.e, m.x, m.z, { def: true, speed: d === 'press' ? 7 : 8 })),
+  ]);
+  if (out.kind === 'shot') {
+    idle(`${mk}${out.read.name.toUpperCase()}`, out.line);
+    if (you) { const x = readMarks(out.read, 'man', off, 0); marks = x.m; rings = x.r; }
+    return playRead(out.read, 'man', off, 0);
+  }
+  const OE = ents[off], DE = ents[1 - off];
+  if (out.how === 'stall' && rnd() < out.risk) {
+    // Into a set defense at full speed: the big steps in and takes the charge.
+    const big = DE[4];
+    await go(big, cx(9.2), OE[0].z, { def: true, speed: 8 });
+    await go(OE[0], cx(8.6), OE[0].z, { speed: 8 });
+    anim(big, 'Block_1', 70); sfx.clash(); shake(0.2); pxsfx.ooh();
+    say('CHARGE!');
+    give(big);
+    await wait(0.8);
+    return { pts: 0, end: 'dead' };
+  }
+  if (out.how === 'trap' && rnd() < out.risk) {
+    await pickOff(OE[0], OE[1], DE[1]);
+    return { pts: 0, end: 'steal' };
+  }
+  if (out.how === 'trap') { say('PRESS BROKEN!'); await wait(0.5); }
+  else if (out.how === 'stall') { say('SET IT UP'); await wait(0.4); }
+  return null;
+}
+
+async function possession(off: 0 | 1, from: Change | null): Promise<Change> {
   const you = off === 0;
   setDir(off);
   const O = TEAMS[off], D = TEAMS[1 - off];
   hudPoss();
+  // 0. The transition, when the ball has just changed hands.
+  if (from) {
+    const t = await transition(off, from);
+    if (t) {
+      if (t.pts) { score[off] += t.pts; $(`s${off}`).textContent = String(score[off]); }
+      possN[off]++;
+      return t.end;
+    }
+  }
   // 1. The scheme.
   let sc: Scheme;
   if (you) {
@@ -655,10 +788,11 @@ async function possession(off: 0 | 1) {
     await wait(0.3);
   }
   idle(`<span class="mk ${you ? 'home' : 'away'}"></span>${rd.name.toUpperCase()}`);
-  const pts = await playRead(rd, sc, off, holderAt(p, re));
-  if (pts) { score[off] += pts; $(`s${off}`).textContent = String(score[off]); }
+  const res = await playRead(rd, sc, off, holderAt(p, re));
+  if (res.pts) { score[off] += res.pts; $(`s${off}`).textContent = String(score[off]); }
   possN[off]++;
   $('cscheme').innerHTML = '';
+  return res.end;
 }
 
 /** Who a play goes through, with the stars that matter. */
@@ -686,6 +820,7 @@ function label(s: string, color: string) {
 // Numbers over every player, and a marker over the ball handler.
 view.overlay = (g) => {
   drawRoutes(g);
+  placeCard();
   // The camera follows the ball the whole length of the court.
   const bx = ball.free ? ball.x : holder ? holder.x : 14;
   // Lead toward the hoop being attacked: in a set the whole half court is in the picture (rim, both wings and
@@ -705,13 +840,57 @@ view.overlay = (g) => {
   }
 };
 
+// ---------------------------------------------------------------- player cards
+// Hover a player (or tap him on a touch screen) to see his card: name, number, position and his five ratings.
+const RATINGS: [keyof TP, string][] = [['sh', 'Shooting'], ['fi', 'Finishing'], ['pa', 'Passing'], ['de', 'Defense'], ['sz', 'Size']];
+let carded: Ent | null = null;
+/** The player under a point of the canvas (scene pixels); the nearest to the camera wins. */
+function playerAt(sx: number, sy: number): Ent | null {
+  let best: Ent | null = null;
+  for (const e of players) {
+    const p = proj(e.x, e.z, e.h);
+    if (sx >= p.x - 9 && sx <= p.x + 9 && sy >= p.y - 36 && sy <= p.y + 2 && (!best || e.z > best.z)) best = e;
+  }
+  return best;
+}
+function showCard(e: Ent | null) {
+  const el = $('pcard');
+  carded = e;
+  canvas.style.cursor = e ? 'pointer' : '';
+  if (!e) { el.hidden = true; return; }
+  const tp = plOf.get(e)!;
+  const home = ents[0].includes(e);
+  el.innerHTML = `<div class="pc-head"><i class="mk ${home ? 'home' : 'away'}"></i><b>#${tp.num} ${tp.name}</b><span>${tp.pos}</span></div>
+    ${RATINGS.map(([k, n]) => `<div class="pc-row"><span>${n}</span><em>${stars(tp[k] as number)}</em></div>`).join('')}`;
+  el.hidden = false;
+  placeCard();
+}
+/** Keep the card next to its player (it follows him) and inside the stage. */
+function placeCard() {
+  if (!carded) return;
+  const el = $('pcard');
+  const r = canvas.getBoundingClientRect(), k = r.width / W;
+  const p = proj(carded.x, carded.z, carded.h);
+  const stage = canvas.parentElement!.getBoundingClientRect();
+  let x = (p.x + 14) * k, y = (p.y - 40) * k;
+  if (x + el.offsetWidth > stage.width - 6) x = (p.x - 14) * k - el.offsetWidth;
+  x = Math.max(6, x); y = Math.max(6, Math.min(stage.height - el.offsetHeight - 6, y));
+  el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`;
+}
+const toScene = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) * W) / r.width, y: ((e.clientY - r.top) * H) / r.height }; };
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const q = toScene(e); const p = playerAt(q.x, q.y); if (p !== carded) showCard(p); });
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') showCard(null); });
+canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; const q = toScene(e); const p = playerAt(q.x, q.y); showCard(p === carded ? null : p); });
+
 async function matchLoop() {
   for (;;) {
     score[0] = score[1] = 0; possN[0] = possN[1] = 0;
     $('s0').textContent = '0'; $('s1').textContent = '0';
     let off: 0 | 1 = 0;
+    // The opening possession starts in the half court; every one after it starts with the transition race.
+    let from: Change | null = null;
     for (;;) {
-      await possession(off);
+      from = await possession(off, from);
       off = (1 - off) as 0 | 1;
       if (possN[0] >= POSSESSIONS && possN[0] === possN[1] && score[0] !== score[1]) break;
       await wait(0.3);

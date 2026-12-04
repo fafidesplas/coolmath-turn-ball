@@ -1,6 +1,7 @@
 // Turn Ball 5v5, playbook mode: the rules. Pure functions (run by the page and by the balance check).
 //
-// A possession is a called play, not a string of small moves:
+// A possession opens with the transition race when the ball has just changed hands (see "transition" below); if
+// nobody scores or loses it on the break, it is a called play, not a string of small moves:
 //   1. The defense shows its scheme (Man, Zone, Switch, Trap). The offense calls a play from its playbook.
 //   2. The play runs. At its key moment the defense reacts (hedge, drop, double...): that reaction is visible.
 //   3. The offense picks the read that punishes it (the roller, the open corner, the mismatch...).
@@ -219,6 +220,78 @@ export const aiScheme = (off: TP[], def: TP[], r: number, temp = 0.06) =>
 export const grade = (v: number) => (v >= 1.1 ? 'A' : v >= 0.95 ? 'B' : v >= 0.8 ? 'C' : 'D');
 
 export const POSSESSIONS = 8;
+
+// ---------------------------------------------------------------- transition (the beat when the ball changes hands)
+// Before the half-court set there is a race. Both coaches call it at the same time, blind:
+//   the offense:  Push (run the break to the rim), Early (a quick three before they set), Walk it up (into the set).
+//   the defense:  Get back (protect the rim), Match up (pick up shooters early), Press (trap the ball handler).
+// It is a guessing game: each call beats one of theirs and loses to another. How the ball changed hands matters:
+// after a steal the defense is caught going the wrong way (no time to press), after a basket the inbound slows
+// the break.
+export type Change = 'made' | 'board' | 'steal' | 'dead';
+export type TOff = 'push' | 'early' | 'walk';
+export type TDef = 'back' | 'match' | 'press';
+export const T_OFF: TOff[] = ['push', 'early', 'walk'];
+export const CHANGE_INFO: Record<Change, string> = {
+  made: 'After the basket: inbound, then go.',
+  board: 'Defensive board: outlet and run.',
+  steal: 'Off the steal: their defense is still running the wrong way.',
+  dead: 'Turnover: take it out and go.',
+};
+export const T_OFF_INFO: Record<TOff, { name: string; line: string }> = {
+  push: { name: 'Push the break', line: 'Run! The wings sprint to the rim, the guard throws ahead. Beats a press or a team that stays high.' },
+  early: { name: 'Early three', line: 'Pull up in transition before they set. Great if they run back to the paint, bad if they match up.' },
+  walk: { name: 'Walk it up', line: 'Slow it down and run a set play. Safe, unless they trap the ball.' },
+};
+export const T_DEF_INFO: Record<TDef, { name: string; line: string }> = {
+  back: { name: 'Get back', line: 'Sprint back and wall off the rim. Stops the break, but leaves the trailer open for three.' },
+  match: { name: 'Match up', line: 'Pick up the shooters early. Kills the early three, but the rim is open if they push.' },
+  press: { name: 'Press', line: 'Trap the ball handler full court. Steals if they walk it up, burns you if they push.' },
+};
+export const tDefOptions = (c: Change): TDef[] => (c === 'steal' ? ['back', 'match'] : ['back', 'match', 'press']);
+
+/** What a pair of calls leads to: a transition shot (a read, played like any other), or the half-court set. */
+export type TOutcome =
+  | { kind: 'shot'; read: Read; line: string }
+  /** risk: chance of a turnover on the way (a charge into a set defense, the trap) before the set. */
+  | { kind: 'half'; risk: number; how: 'stall' | 'trap' | 'set'; line: string };
+const best = (off: TP[], ids: number[], k: 'sh' | 'fi') => ids.slice().sort((a, b) => off[b][k] - off[a][k])[0];
+export function transOutcome(o: TOff, d: TDef, c: Change, off: TP[]): TOutcome {
+  const fin = best(off, [1, 2], 'fi'), sh = best(off, [1, 2, 3], 'sh');
+  const slow = c === 'made' || c === 'dead';
+  const trap = clamp(0.22 + (3 - off[0].pa) * 0.03, 0.1, 0.35);
+  if (o === 'push') {
+    if (d === 'back') return c === 'steal'
+      ? { kind: 'shot', read: R('t-push', 'Two on two at the rim', fin, 0, 'layup', 'open', 0.06, ''), line: 'They got back, barely: attack before the rest arrive.' }
+      : { kind: 'half', risk: 0.08, how: 'stall', line: 'They got back: the break stalls. Pull it out and set up.' };
+    if (d === 'match') return { kind: 'shot', read: R('t-push', 'Layup on the break', fin, 0, slow ? 'layup' : 'dunk', slow || c === 'steal' ? 'open' : 'contested', 0.07, ''), line: 'They stayed with the shooters: the rim is open!' };
+    return { kind: 'shot', read: R('t-push', 'Over the press', fin, 0, 'dunk', 'open', 0.3, ''), line: 'Over the trap! A long pass ahead for an easy one, if it gets there.' };
+  }
+  if (o === 'early') {
+    if (d === 'back') return { kind: 'shot', read: R('t-early', 'Trailer three', sh, 0, 'three', slow ? 'contested' : 'open', 0.04, ''), line: 'They ran back to the paint: the trailer is open for three.' };
+    if (d === 'match') return { kind: 'shot', read: R('t-early', 'Rushed three', sh, 0, 'three', 'tough', 0.03, ''), line: 'They picked up the shooters: a rushed, tough three.' };
+    return { kind: 'shot', read: R('t-early', 'Three out of the trap', sh, 0, 'three', 'open', 0.22, ''), line: 'Pass out of the trap: an open three, if the pass gets there.' };
+  }
+  if (d === 'press') return { kind: 'half', risk: trap, how: 'trap', line: 'They trap the ball handler: break the press or lose it.' };
+  return { kind: 'half', risk: 0, how: 'set', line: d === 'back' ? 'Everyone back: a half-court game.' : 'They matched up: a half-court game.' };
+}
+/** What the half-court set is worth to the offense (the defense picks its best scheme, the offense its best play). */
+export const halfEV = (off: TP[], def: TP[]) => Math.min(...SCHEMES.map((sc) => Math.max(...PLAYS.map((p) => playEV(p, sc, off, def)))));
+export function transEV(o: TOff, d: TDef, c: Change, off: TP[], def: TP[]) {
+  const out = transOutcome(o, d, c, off);
+  return out.kind === 'half' ? (1 - out.risk) * halfEV(off, def) : readEV(out.read, 'man', off, def);
+}
+/** The calls of each side that beat a given call of the other (the best answer to it). */
+export function tBeats(side: 'off' | 'def', mine: string, c: Change, off: TP[], def: TP[]): string[] {
+  const offs = T_OFF, defs = tDefOptions(c);
+  if (side === 'off') return defs.filter((d) => offs.map((o) => ({ o, v: transEV(o, d, c, off, def) })).sort((a, b) => b.v - a.v)[0].o === mine);
+  return offs.filter((o) => defs.map((d) => ({ d, v: transEV(o, d, c, off, def) })).sort((a, b) => a.v - b.v)[0].d === mine);
+}
+/** AI calls: each option's value against an even mix of the other side's calls, picked with plenty of noise. */
+export const aiTOff = (c: Change, off: TP[], def: TP[], r: number, temp = 0.18) =>
+  soft(T_OFF.map((o) => ({ x: o, v: tDefOptions(c).reduce((a, d) => a + transEV(o, d, c, off, def), 0) / tDefOptions(c).length })), temp, r);
+export const aiTDef = (c: Change, off: TP[], def: TP[], r: number, temp = 0.18) =>
+  soft(tDefOptions(c).map((d) => ({ x: d, v: -T_OFF.reduce((a, o) => a + transEV(o, d, c, off, def), 0) / T_OFF.length })), temp, r);
 
 // ---------------------------------------------------------------- rosters (original players)
 const P = (name: string, num: number, pos: Pos, skin: string, hair: string, hairStyle: number, sh: number, fi: number, pa: number, de: number, sz: number): TP =>

@@ -1,0 +1,5 @@
+/* Turn Ball Solo: the Tactics menu, a little taller (the spot list), and the colour of YOU. */
+.jr.solo { height: 336px; }
+.me { color: #fff7ea; font-weight: 400; background: #3d2a62; padding: 0 3px; }
+.gr { color: #3ddc97; font-weight: 400; }
+.go { color: #ffd166; font-weight: 400; }

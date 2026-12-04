@@ -10,3 +10,12 @@
 .c-scheme .sch { background: #7ee0ff; }
 .cam { position: absolute; right: 6px; top: 6px; font: 8px/1 'Press Start 2P', monospace; color: #fff7ea; background: #1b1029; border: 0; padding: 8px; box-shadow: 0 0 0 2px #6b5a8e; cursor: pointer; min-height: 24px; }
 .cam:hover, .cam:focus-visible { box-shadow: 0 0 0 2px #ffd166; outline: none; }
+/* Player card (hover or tap a player) */
+.pcard { position: absolute; z-index: 5; pointer-events: none; background: #1e1438; box-shadow: 0 0 0 2px #1b1029, 0 0 0 4px #ffd166; padding: 8px 10px; font-size: 8px; line-height: 1.2; color: #fff7ea; min-width: 150px; display: flex; flex-direction: column; gap: 5px; }
+.pcard[hidden] { display: none; }
+.pc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.pc-head b { font-size: 10px; font-weight: 400; }
+.pc-head span { margin-left: auto; color: #1b1029; background: #7ee0ff; padding: 2px 4px; }
+.pc-row { display: flex; justify-content: space-between; gap: 10px; color: #d8cff0; }
+.pc-row em { font-style: normal; color: #ffd166; letter-spacing: 1px; font-size: 10px; }
+.pc-row em .off { color: #4a3a6e; }

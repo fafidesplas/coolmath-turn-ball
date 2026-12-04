@@ -1,0 +1,83 @@
+/* Turn Ball Slam: the arcade scoreboard, the top bar and the combo panel. */
+.topbar { position: absolute; left: 0; right: 0; top: 6px; display: flex; justify-content: center; align-items: center; gap: 8px; pointer-events: none; line-height: 1; }
+.tb-sc { background: #1b1029; padding: 6px 8px; display: flex; align-items: center; gap: 6px; box-shadow: 0 0 0 2px #6b5a8e; font-size: 10px; }
+.tb-sc b { font-size: 16px; color: #ffd166; font-weight: 400; }
+.tb-clock { background: #1b1029; color: #ff9f1c; padding: 7px 8px; font-size: 12px; box-shadow: 0 0 0 2px #6b5a8e; }
+.tb-shot { position: absolute; right: 8px; top: 0; min-width: 44px; text-align: center; background: #120b1f; color: #ffd166; font-size: 22px; padding: 8px 6px; box-shadow: 0 0 0 2px #1b1029, 0 0 0 4px #ff9f1c; }
+.tb-shot.low { color: #ff5c7a; box-shadow: 0 0 0 2px #1b1029, 0 0 0 4px #ff5c7a; animation: blink 0.5s steps(2) infinite; }
+.combo { position: absolute; left: 8px; bottom: 8px; font-size: 10px; color: #fff7ea; background: #1b1029; padding: 6px 8px; box-shadow: 0 0 0 2px #ff9f1c; line-height: 1; pointer-events: none; }
+.combo:empty { display: none; }
+.combo b { color: #ff9f1c; font-size: 14px; font-weight: 400; }
+
+/* The big scoreboard (between your puzzles; the rival's possessions run on it) */
+.board { position: absolute; inset: 0; z-index: 6; background: #120b1f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; line-height: 1.2;
+  background-image: radial-gradient(#2a1d45 1px, transparent 1px); background-size: 6px 6px; opacity: 0; pointer-events: none; transition: opacity 0.25s steps(4); }
+.board.show { opacity: 1; pointer-events: auto; }
+.bd-title { font-size: 12px; color: #ff9f1c; letter-spacing: 2px; }
+.bd-score { display: flex; align-items: center; gap: 18px; padding: 16px 18px; background: #1b1029; box-shadow: 0 0 0 4px #3a2a55, 0 0 0 8px #1b1029; }
+.bd-team { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bd-team span { font-size: 11px; color: #fff7ea; }
+.bd-team b { font-size: clamp(34px, 8vw, 64px); color: #ffd166; font-weight: 400; text-shadow: 0 0 12px #ff9f1c88; min-width: 2.2ch; text-align: center; background: #0d0818; padding: 8px 6px; }
+.bd-team.them b { color: #7ee0ff; text-shadow: 0 0 12px #7ee0ff66; }
+.bd-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bd-clock { font-size: clamp(20px, 4.5vw, 34px); color: #ff5c7a; background: #0d0818; padding: 8px 10px; text-shadow: 0 0 10px #ff5c7a88; }
+.bd-per { font-size: 8px; color: #b9a8d8; }
+.bd-msg { font-size: 12px; color: #d8cff0; text-align: center; max-width: 80%; line-height: 1.8; min-height: 24px; }
+.bd-msg b { color: #ffd166; font-weight: 400; font-size: 16px; }
+.bd-msg b.them { color: #7ee0ff; } .bd-msg b.you { color: #3ddc97; }
+.bd-go { font: 14px/1 'Press Start 2P', monospace; color: #1b1029; background: #3ddc97; border: 0; box-shadow: inset 0 -4px 0 #1f9e6a, 0 0 0 3px #1b1029; padding: 14px 22px; min-height: 48px; cursor: pointer; }
+.bd-go:hover, .bd-go:focus-visible { background: #6ff0b4; outline: none; }
+
+/* The combo panel */
+.cmd.cb { min-height: 0; gap: 8px; }
+.cmd.cb:not(.live) .cb-opts { opacity: 0.35; pointer-events: none; }
+.cb-head { display: flex; align-items: center; gap: 10px; font-size: 10px; flex-wrap: wrap; }
+.cb-goal b { color: #ffd166; font-weight: 400; }
+.cb-chain { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 8px; }
+.cb-chain .lk { background: #ff9f1c; color: #1b1029; padding: 4px 5px; }
+.cb-chain .lk.dim { background: none; color: #b9a8d8; }
+.cb-chain i { color: #ff9f1c; font-style: normal; }
+.cb-btns { display: flex; gap: 6px; }
+.cb-btns button { font: 8px/1 'Press Start 2P', monospace; color: #fff7ea; background: #2b1d45; border: 0; box-shadow: inset 0 0 0 2px #6b5a8e; padding: 8px; min-height: 30px; cursor: pointer; }
+.cb-btns button:disabled { opacity: 0.4; cursor: default; }
+.cb-opts { display: flex; flex-direction: column; gap: 5px; }
+.cb-opts .row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.cb-opts .who { width: 92px; font-size: 8px; color: #b9a8d8; display: flex; align-items: center; gap: 5px; }
+.cb-opts .row.fin .who { color: #ffd166; }
+.cb-opts .bl { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff9f1c; box-shadow: 0 0 0 2px #1b1029; }
+.op { font: 9px/1 'Press Start 2P', monospace; color: #fff7ea; background: #2b1d45; border: 0; box-shadow: inset 0 0 0 2px #6b5a8e; padding: 9px 9px; min-height: 32px; cursor: pointer; }
+.op:hover:not(:disabled), .op:focus-visible { box-shadow: inset 0 0 0 2px #ffd166; background: #3d2a62; outline: none; }
+.op:disabled { opacity: 0.45; cursor: default; }
+.op em { font-style: normal; color: #ff7a8a; font-size: 7px; }
+.op.k-drive { color: #ff9f1c; }
+.op.fin { color: #ffd166; }
+.op.slam { background: #ffd166; color: #1b1029; box-shadow: inset 0 -3px 0 #e9a23b, 0 0 0 2px #1b1029; font-size: 11px; animation: glow 0.6s steps(2) infinite; }
+@keyframes glow { 50% { background: #ffe29a; } }
+.cb-line { font-size: 9px; line-height: 1.6; color: #ffd166; min-height: 30px; }
+.cb-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 7px; line-height: 1.5; color: #b9a8d8; }
+.cb-legend span { display: flex; gap: 6px; align-items: center; max-width: 290px; }
+.cb-legend b { color: #1b1029; font-weight: 400; padding: 2px 4px; font-size: 8px; }
+@media (prefers-reduced-motion: reduce) { .op.slam, .tb-shot.low { animation: none; } }
+@media (max-width: 520px) { .cb-opts .who { width: 100%; } }
+/* The combo is set: GO */
+.cb-chain .lk.end { background: #ffd166; }
+.ready { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 10px; line-height: 1.6; color: #d8cff0; }
+.ready b { color: #ffd166; font-weight: 400; }
+.gobtn { font: 18px/1 'Press Start 2P', monospace; color: #1b1029; background: #3ddc97; border: 0; box-shadow: inset 0 -5px 0 #1f9e6a, 0 0 0 3px #1b1029; padding: 16px 26px; min-height: 56px; cursor: pointer; animation: glow2 0.6s steps(2) infinite; }
+.gobtn:hover, .gobtn:focus-visible { background: #6ff0b4; outline: none; }
+@keyframes glow2 { 50% { box-shadow: inset 0 -5px 0 #1f9e6a, 0 0 0 3px #1b1029, 0 0 0 6px #3ddc97; } }
+@media (prefers-reduced-motion: reduce) { .gobtn { animation: none; } }
+/* Player first (the five), then where he goes */
+.pcs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.pc { font: 12px/1 'Press Start 2P', monospace; color: #fff7ea; background: #2b1d45; border: 0; box-shadow: inset 0 -4px 0 #1b1029, inset 0 0 0 2px #6b5a8e; padding: 10px 4px 9px; min-height: 50px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.pc b { font-weight: 400; }
+.pc small { font-size: 7px; color: #b9a8d8; }
+.pc:hover:not(:disabled), .pc:focus-visible { background: #3d2a62; outline: none; }
+.pc:disabled { opacity: 0.35; cursor: default; }
+.pc.on { background: #ff9f1c; box-shadow: inset 0 -4px 0 #c46d00, 0 0 0 2px #1b1029; }
+.pc.on b, .pc.on small { color: #1b1029; }
+.pc.hot:not(.on) { box-shadow: inset 0 -4px 0 #1b1029, inset 0 0 0 2px #ffd166; animation: glow 0.6s steps(2) infinite; }
+.sub { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; }
+.sub-t { font-size: 9px; color: #ff9f1c; margin: 0 4px 0 0; }
+.sub .op { min-height: 40px; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) { .pc.hot { animation: none; } }

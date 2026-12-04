@@ -1,0 +1,20 @@
+/* Turn Ball Tactics: the JRPG battle menu over the court. Fixed size: moving the cursor never moves it. */
+.jr { position: absolute; left: 10px; bottom: 54px; z-index: 4; width: 290px; height: 276px; box-sizing: border-box; background: #1b1029f2; padding: 10px 10px 8px; line-height: 1;
+  box-shadow: inset 0 0 0 2px #fff7ea, inset 0 0 0 4px #1b1029, 0 0 0 2px #1b1029, 0 6px 0 #0008; display: flex; flex-direction: column; gap: 3px; }
+.jr[hidden] { display: none; }
+.jr-t { font-size: 9px; color: #ff9f1c; padding: 2px 6px 6px; }
+.jr-i { font: 10px/1 'Press Start 2P', monospace; color: #fff7ea; background: none; border: 0; padding: 7px 6px; min-height: 30px; cursor: pointer; display: flex; align-items: center; gap: 6px; text-align: left; white-space: nowrap; }
+.jr-i .hand { color: #ffd166; visibility: hidden; font-size: 9px; width: 10px; flex: none; }
+.jr-i.cur { background: #3d2a62; }
+.jr-i.cur .hand { visibility: visible; }
+.jr-i em { margin-left: auto; padding-left: 10px; font-style: normal; font-size: 8px; color: #b9a8d8; }
+.jr-i.green em { color: #3ddc97; } .jr-i.gold em, .jr-i.gold { color: #ffd166; } .jr-i.red em { color: #ff5c7a; }
+.jr-i.star, .jr-i.star em { color: #d9a6ff; }
+.jr-i.gold.cur { background: #ffd166; color: #1b1029; } .jr-i.gold.cur em, .jr-i.gold.cur .hand { color: #1b1029; }
+.jr-i.star.cur { background: #4b2a6e; }
+.jr-i:disabled { opacity: 0.4; cursor: default; }
+.jr-line { font-size: 7px; line-height: 1.7; color: #d8cff0; padding: 6px 6px 0; margin-top: auto; height: 66px; overflow: hidden; border-top: 2px solid #3a2a55; }
+.jr-line b { color: #ff9f1c; font-weight: 400; }
+.sp { color: #d9a6ff; font-weight: 400; }
+@media (max-width: 520px) { .jr { left: 6px; right: 6px; bottom: 46px; width: auto; } }
+.tm { color: #f72585; font-weight: 400; }

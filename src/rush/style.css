@@ -1,0 +1,31 @@
+/* Turn Ball Rush: the top bar, the combo, the start / end screen. */
+.rh-top { position: absolute; left: 0; right: 0; top: 6px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; line-height: 1; }
+.rh-sc { background: #1b1029; padding: 6px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 0 0 2px #6b5a8e; }
+.rh-sc small { font-size: 8px; color: #b9a8d8; }
+.rh-sc b { font-size: 18px; color: #ffd166; font-weight: 400; }
+.rh-clock { background: #1b1029; color: #ff9f1c; padding: 8px 10px; font-size: 14px; box-shadow: 0 0 0 2px #6b5a8e; }
+.rh-shot { position: absolute; right: 8px; top: 0; min-width: 44px; text-align: center; background: #120b1f; color: #ffd166; font-size: 22px; padding: 8px 6px; box-shadow: 0 0 0 2px #1b1029, 0 0 0 4px #ff9f1c; }
+.rh-shot.low { color: #ff5c7a; box-shadow: 0 0 0 2px #1b1029, 0 0 0 4px #ff5c7a; animation: rhblink 0.5s steps(2) infinite; }
+@keyframes rhblink { 50% { opacity: 0.4; } }
+.rh-combo { position: absolute; left: 10px; bottom: 10px; font-size: 12px; color: #fff7ea; background: #1b1029; padding: 8px 10px; box-shadow: 0 0 0 2px #ff9f1c; line-height: 1; pointer-events: none; }
+.rh-combo:empty { display: none; }
+.rh-combo b { color: #ff9f1c; font-size: 20px; font-weight: 400; }
+.rh-combo.hot { box-shadow: 0 0 0 2px #ffd166, 0 0 16px #ffd166; }
+.rh-combo.hot b { color: #ffd166; }
+.rh-hint { font-size: 10px; color: #d8cff0; line-height: 1.6; text-align: center; }
+.rh-hint b { font-weight: 400; } .rh-hint .g { color: #3ddc97; } .rh-hint .y { color: #ffd166; }
+
+.rh-screen { position: absolute; inset: 0; z-index: 6; background: #120b1fee; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; line-height: 1.4;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s steps(4); }
+.rh-screen.show { opacity: 1; pointer-events: auto; }
+.rh-title { font-size: clamp(20px, 5vw, 36px); color: #fff7ea; text-shadow: 3px 3px #f72585; }
+.rh-title b { color: #ffd166; font-weight: 400; }
+.rh-how { display: flex; flex-direction: column; gap: 12px; font-size: 11px; color: #d8cff0; }
+.rh-how b { color: #fff7ea; font-weight: 400; }
+.rh-how .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; vertical-align: -2px; box-shadow: 0 0 0 2px #1b1029; }
+.dot.g { background: #3ddc97; } .dot.y { background: #ffd166; } .dot.r { background: #ff5c7a; }
+.rh-res { font-size: 14px; color: #d8cff0; min-height: 18px; }
+.rh-res b { color: #ffd166; font-size: 22px; font-weight: 400; } .rh-res em { color: #3ddc97; font-style: normal; }
+.rh-go { font: 16px/1 'Press Start 2P', monospace; color: #1b1029; background: #3ddc97; border: 0; box-shadow: inset 0 -5px 0 #1f9e6a, 0 0 0 3px #1b1029; padding: 16px 28px; min-height: 56px; cursor: pointer; }
+.rh-go:hover, .rh-go:focus-visible { background: #6ff0b4; outline: none; }
+@media (prefers-reduced-motion: reduce) { .rh-shot.low { animation: none; } }

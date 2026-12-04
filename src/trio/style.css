@@ -1,0 +1,32 @@
+/* Turn Ball 3v3: the 3x3 pixel edition's match screen (its HUD and command window, from ../pixel/style.css), plus
+   what the Tactics turns need: the play's text in the info box, gold rows (alley-oop) and the start screen. */
+
+/* Info box: big number (or one word), a short line, then what the play does and how the team reacts. */
+.trio .w-info { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "num line btn" "text text btn"; row-gap: 2px; }
+.trio:not(.wcols) .wi-num { height: 34px; }
+.trio.wcols .w-info { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "num" "line" "text" "btn"; }
+.trio .wi-num b.w-word { font-size: 16px; text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
+.trio .wi-num.gold b, .trio .wi-num.gold .wi-ic { color: #ffd166; }
+.trio .wi-text { grid-area: text; font-size: 9px; line-height: 1.7; color: #c9cdf5; overflow: hidden; min-height: 0; }
+.trio .wi-text em { font-style: normal; color: #ffb02e; }
+.trio:not(.wcols) .wi-text { font-size: 8px; line-height: 1.6; }
+
+/* An alley-oop or a dunk: gold row. */
+.trio .row.gold { color: #ffd166; box-shadow: inset 0 0 0 2px #ffd166; }
+.trio .row.gold .ri { color: #ffd166; }
+.trio .row.gold.cur { background: linear-gradient(90deg, #ffd16600, #ffd16633 30%, #ffd16600); }
+
+/* Start / final screen: over the court. */
+.tb-start { position: absolute; left: var(--court-l); top: var(--court-top); width: var(--court-w); height: var(--court-h); z-index: 9; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 16px; box-sizing: border-box; background: #120a1df0; color: #fff7ea; text-align: center; }
+.tb-start.show { display: flex; }
+.tb-start h1 { margin: 0; font-size: clamp(18px, 4vw, 30px); font-weight: 400; color: #fff7ea; text-shadow: 3px 3px 0 var(--ink); }
+.tb-start h1 b { color: var(--orange); font-weight: 400; }
+.tb-start ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; font-size: clamp(8px, 1.4vw, 11px); line-height: 1.6; max-width: 480px; text-align: left; }
+.tb-start ul b { color: #ffd166; font-weight: 400; }
+.tb-start .spc { color: #ffb02e; background: repeating-linear-gradient(135deg, #5a1d14 0 4px, #3a1220 4px 8px); padding: 0 4px; }
+.tb-start .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 2px var(--ink); }
+.tb-start .dot.g { background: #3ddc97; } .tb-start .dot.y { background: #ffd166; }
+.tb-start p { margin: 0; font-size: 14px; color: #fff7ea; min-height: 14px; }
+.tb-start p b { color: #ffd166; font-weight: 400; } .tb-start p em { color: #3ddc97; font-style: normal; }
+.trio .wi-num b.w-word.fire { color: #ffb02e; }

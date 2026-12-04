@@ -17,6 +17,12 @@ const GROUPS: { title: string; modes: Mode[] }[] = [
   {
     title: 'TEAM GAMES',
     modes: [
+      { href: '../3v3/', name: 'Tactics 3v3', tag: 'NEW', text: 'The Tactics turns on the 3x3 pixel court: pick the play, see where your three will be, dunk.' },
+      { href: '../solo/', name: 'Solo 5v5', tag: 'NEW', text: 'You are one player, #7. Turn by turn, pick where you run: the court shows if you will get the ball. Then pass, drive, shoot or dunk.' },
+      { href: '../atb/', name: 'Tactics 5v5', tag: 'TURNS', text: 'Real turns on a moving court: every choice plays one beat, and you see where everybody will be before you pick.' },
+      { href: '../rush/', name: 'Rush 5v5', tag: 'ARCADE', text: 'Real time, one tap: pass to the open man (green), find the one open at the rim (gold) and dunk it. Quick passes build the combo.' },
+      { href: '../combo/', name: 'Slam 5v5', tag: 'ARCADE', text: 'Attack only. Every possession is a puzzle: chain the ball handler and his teammates until somebody can dunk, before the shot clock runs out.' },
+      { href: '../plan/', name: 'Plan 3v3', tag: 'NEW', text: 'See what the defense will do, give each of your three players an order, and watch it happen exactly as planned. Find the hole, build heat, get on fire.' },
       { href: '../5v5/', name: 'Playbook 5v5', tag: 'NEW', text: 'Coach a five: call a play seeing their scheme, watch it run, and pick the read at its key moment. On defense, set the scheme and choose how to react.' },
       { href: '../pixel/', name: 'Pixel 3x3', tag: 'LEAGUE', text: 'The pixel edition: top-down court, techniques, combos, specials and a league.' },
       { href: '../', name: '3D 3x3', tag: 'ORIGINAL', text: 'The first version, in 3D: turn-based possessions with exact odds.' },
