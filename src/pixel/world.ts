@@ -12,6 +12,7 @@ import { COURT_H, COURT_W, HOOP } from './court';
 import { A, FEET, atlasImage, drawPiece, drawPlayer, hasPiece, pixText, pixTextW, tagFrame, type Look } from './sprites';
 import type { FxStyle } from '../specials';
 import { icon } from './pxicons';
+import { ART_H, ART_W, artKey, drawArt, type ArtId, type ArtRes } from './comic';
 
 /** Scene size in pixels (both divisible by 2 and 3, so every camera zoom covers it exactly). */
 export const VIEW_W = 264;
@@ -86,7 +87,28 @@ interface Label { el: HTMLElement; x: number; y: number }
 interface Floater { el: HTMLElement; x: number; y: number; t: number; hold?: number; life?: number }
 /** Pixel particle (canvas pixels). */
 interface Part { x: number; y: number; vx: number; vy: number; g: number; t: number; life: number; kind: 'flame' | 'spark' | 'smoke' | 'frost' | 'wind' | 'dust' | 'bolt' | 'ring'; size: number }
-interface Aura { i: number; style: FxStyle; t: number }
+interface Aura { i: number; style: FxStyle; t: number; burn: boolean }
+/** Tone of a comic panel's word: who it is good for (its fill; the word itself says what happened). */
+export type InsetTone = 'good' | 'bad' | 'mid' | 'gold';
+/**
+ * A comic panel: a drawing that explains a moment (the fingertips that miss the ball, the hand that swats it, the
+ * sneakers that give way, the ball through the net; see comic.ts) with its sound word lettered in. Panels open at
+ * the side of the screen, over the command window (free while a play runs), never over the court. The match keeps
+ * the handle to set the result when it lands (a shot: the ball comes down first, then SWISH or CLANK).
+ */
+export interface Inset {
+  art: ArtId;
+  /** World indices of the players drawn (a: the one who decided it, b: the other); -1 = none. */
+  a: number; b: number;
+  /** A shot's result and the panel clock when it came. */
+  res: ArtRes; rt: number;
+  t: number; life: number;
+  word: string; tone: InsetTone;
+  seed: number;
+  el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D;
+  /** Leaving (its out animation is running). */
+  out: boolean;
+}
 interface Ghost2 { i: number; x: number; y: number; frame: number; flip: boolean; t: number; color: string }
 
 /** Flame ramp by remaining life (light to dark): luminance carries the age, not only the hue. */
@@ -172,6 +194,10 @@ export class PixelWorld {
   private hand: ScenePt | null = null;
   /** Persistent labels (the opponent's tell) that previews do not clear. */
   private marks: Label[] = [];
+  /** Page elements of the caller that follow a court point (see pin). */
+  private pins: Label[] = [];
+  /** How the ball handler is marked: floor ring color, an optional soft fill under him, the arrow over his head. */
+  handlerLook = { color: '#ffd60a', fill: '', arrow: true };
   shake = 0;
   showZones = true;
   /** Reduced motion: no shake, zoom, flashes or letterbox; few particles. */
@@ -183,9 +209,15 @@ export class PixelWorld {
   private parts: Part[] = [];
   private auras: Aura[] = [];
   private ghosts2: Ghost2[] = [];
-  private trail: { style: FxStyle; pts: { x: number; y: number; t: number }[] } | null = null;
+  private trail: { style: FxStyle; burn: boolean; pts: { x: number; y: number; t: number }[] } | null = null;
   private flash = 0;
   private flashCol = '#ffffff';
+  private insets: Inset[] = [];
+  /** Comic panels: their layer (screen coordinates) and the slots they open in (see layoutComics). */
+  private comicsEl: HTMLDivElement;
+  private comicSlots: { l: number; t: number }[] = [];
+  /** Drawing size of a panel on screen (CSS pixels, 4:3). */
+  private comicW = 240;
   /** Letterbox bars (cinematics). */
   private bars = 0;
   private speedLines = 0;
@@ -205,7 +237,9 @@ export class PixelWorld {
     this.g.imageSmoothingEnabled = false;
     this.labelsEl = document.createElement('div');
     this.labelsEl.className = 'px-labels';
-    container.append(this.canvas, this.labelsEl);
+    this.comicsEl = document.createElement('div');
+    this.comicsEl.className = 'px-comics';
+    container.append(this.canvas, this.labelsEl, this.comicsEl);
     this.players = looks.map((look) => ({ look, flip: false, clock: Math.random() * 3, s: null, frame: 0, ballDrawn: false }));
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(container);
@@ -290,6 +324,7 @@ export class PixelWorld {
     }
     this.k = s / dpr;
     this.layout = L;
+    this.layoutComics(L, small ? 26 : 30, rowH, infoRowsH);
     if (screen) {
       screen.classList.toggle('side', side);
       screen.classList.toggle('stack', !side);
@@ -358,6 +393,15 @@ export class PixelWorld {
     this.placeLabel(l.el, l.x, l.y);
   }
   clearMarks() { for (const l of this.marks) l.el.remove(); this.marks = []; this.keepDots = []; this.warns = []; }
+  /** A page element of the caller that follows a court point with the camera (bottom center on it), until unpin. */
+  pin(el: HTMLElement, pos: Vector3) {
+    this.labelsEl.appendChild(el);
+    const s = fromWorld(pos);
+    const l = { el, x: Math.round(s.x), y: Math.round(s.y) };
+    this.pins.push(l);
+    this.placeLabel(el, l.x, l.y);
+  }
+  unpinAll() { for (const l of this.pins) l.el.remove(); this.pins = []; }
 
   /** Marking lines (defender to his man), or none. */
   setTethers(t: Tether[] | null) { this.tethers = t; }
@@ -530,13 +574,15 @@ export class PixelWorld {
     this.placeLabel(l.el, l.x, l.y);
   }
 
-  callout(pos: Vector3, html: string, cls = '') {
+  callout(pos: Vector3, html: string, cls = '', life?: number) {
     const el = document.createElement('div');
     el.className = `callout ${cls}`;
     el.innerHTML = html;
     this.labelsEl.appendChild(el);
     const s = fromWorld(pos);
-    this.floaters.push({ el, x: Math.round(s.x), y: Math.round(s.y), t: 0 });
+    this.floaters.push({ el, x: Math.round(s.x), y: Math.round(s.y), t: 0, life });
+    // Placed now: during a hit-stop the render skips the labels, and it would sit in the corner until then.
+    this.placeLabel(el, Math.round(s.x), Math.round(s.y));
   }
 
   private placeLabel(el: HTMLElement, x: number, y: number) {
@@ -546,7 +592,7 @@ export class PixelWorld {
     const cy = Math.max(14, Math.min(VIEW_H, sy));
     el.style.transform = `translate(${Math.round(cx * this.k)}px, ${Math.round(cy * this.k)}px) translate(-50%, -100%)`;
   }
-  private placeLabels() { for (const l of this.labels) this.placeLabel(l.el, l.x, l.y); for (const l of this.marks) this.placeLabel(l.el, l.x, l.y); }
+  private placeLabels() { for (const l of [...this.labels, ...this.marks, ...this.pins]) this.placeLabel(l.el, l.x, l.y); }
 
   // ---------------------------------------------------------------- drawing helpers
   private px(x: number, y: number, c: string, w = 1, h = 1) { this.g.fillStyle = c; this.g.fillRect(Math.round(x), Math.round(y), w, h); }
@@ -650,10 +696,16 @@ export class PixelWorld {
       this.teamMarker(p.x, p.y, pv.look.marker);
     }
     if (this.handler) {
-      const h = this.handler, e = Math.sin(this.time * 6) > 0 ? 1 : 0;
+      const h = this.handler, e = Math.sin(this.time * 6) > 0 ? 1 : 0, hl = this.handlerLook;
+      if (hl.fill) {
+        // A soft disc under him, one pixel row at a time (crisp at any zoom).
+        this.g.fillStyle = hl.fill;
+        const rx = 11 + e, ry = 5;
+        for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2)); this.g.fillRect(Math.round(h.x) - w, Math.round(h.y) + dy, 2 * w + 1, 1); }
+      }
       this.ellipse(h.x, h.y + 1, 10 + e, 5, INK);
-      this.ellipse(h.x, h.y, 10 + e, 5, '#ffd60a');
-      this.ellipse(h.x, h.y, 11 + e, 5, '#ffd60a');
+      this.ellipse(h.x, h.y, 10 + e, 5, hl.color);
+      this.ellipse(h.x, h.y, 11 + e, 5, hl.color);
     }
 
     // Hoop stand behind the baseline.
@@ -780,7 +832,7 @@ export class PixelWorld {
         }
       }
     }
-    if (this.handler) {
+    if (this.handler && this.handlerLook.arrow) {
       const h = this.handler;
       const b = Math.sin(this.time * 5) > 0 ? 1 : 0;
       const y = Math.round(h.y) - 51 + b;
@@ -990,10 +1042,22 @@ export class PixelWorld {
     if (!this.reduce) for (let i = 0; i < 6; i++) this.spawn('smoke', p.x + R() * 10, p.y + R() * 4, R() * 8, -12 - Math.random() * 10, 0.9 + Math.random() * 0.5, 2);
   }
 
-  /** Player `i` burns while the special plays (flames at the feet, afterimages when moving). */
-  aura(i: number, style: FxStyle, dur: number) { this.auras = this.auras.filter((a) => a.i !== i); this.auras.push({ i, style, t: dur }); }
-  /** The ball leaves a burning trail while it flies. */
-  ballTrail(style: FxStyle | null) { this.trail = style ? { style, pts: [] } : null; }
+  /**
+   * Player `i` burns while the special plays (flames at the feet, afterimages when moving). Without `burn`, only the
+   * style's sparks and the afterimages (speed, not fire).
+   */
+  aura(i: number, style: FxStyle, dur: number, burn = true) { this.auras = this.auras.filter((a) => a.i !== i); this.auras.push({ i, style, t: dur, burn }); }
+  /** The ball leaves a trail while it flies: burning, or (without `burn`) a plain streak in the style's color. */
+  ballTrail(style: FxStyle | null, burn = true) { this.trail = style ? { style, burn, pts: [] } : null; }
+  /** A small puff without flames: dust at the feet, a whiff of air, sparks on a catch (court meters, height in meters). */
+  puff(x: number, y: number, h: number, kind: 'dust' | 'wind' | 'spark', n = 10) {
+    const p = project(x, y, h);
+    const m = this.reduce ? Math.ceil(n / 3) : n;
+    for (let i = 0; i < m; i++) {
+      const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 45;
+      this.spawn(kind, p.x + (Math.random() - 0.5) * 4, p.y, Math.cos(a) * v, Math.sin(a) * v * 0.45 - (kind === 'dust' ? 18 : 0), 0.3 + Math.random() * 0.3, 1, kind === 'dust' ? 70 : 0);
+    }
+  }
   flashNow(color = '#ffffff', k = 0.7) { if (this.reduce) return; this.flash = k; this.flashCol = color; }
   /**
    * A close-up on a court point (dunks, specials), with letterbox bars. Full camera only: it eases in and back
@@ -1013,6 +1077,31 @@ export class PixelWorld {
     this.labelsEl.classList.add('hide');
   }
   cutInLines(dur = 0.8) { if (!this.reduce) this.speedLines = dur; }
+  /**
+   * Open a comic panel at the side of the screen (see layoutComics): two at a time in reading order, a new one
+   * after the newest (the oldest leaves when there is no room). Returns the handle: set `word`, `tone` and `res`
+   * later, or change `life`.
+   */
+  inset(o: { art: ArtId; a?: number; b?: number; life?: number; word?: string; tone?: InsetTone }): Inset {
+    while (this.insets.length >= this.comicSlots.length) this.insets.shift()!.el.remove();
+    const el = document.createElement('div');
+    el.className = `comic${this.reduce ? ' still' : ''}`;
+    el.style.setProperty('--rot', `${(this.insets.length ? 1.2 : -1.4) * (Math.random() < 0.5 ? 1 : -1)}deg`);
+    const cv = document.createElement('canvas');
+    el.appendChild(cv);
+    this.comicsEl.appendChild(el);
+    const ins: Inset = {
+      art: o.art, a: o.a ?? -1, b: o.b ?? -1, res: null, rt: 0, t: 0, life: o.life ?? 1.5,
+      word: o.word ?? '', tone: o.tone ?? 'gold', seed: Math.floor(Math.random() * 1000), el, cv, g: cv.getContext('2d')!, out: false,
+    };
+    this.insets.push(ins);
+    this.placeComics();
+    return ins;
+  }
+  /** Close every comic panel quickly (the command window is about to be used). */
+  clearInsets() {
+    for (const i of this.insets) i.life = Math.min(i.life, i.t + (this.reduce ? 0 : 0.15));
+  }
   endCinematic() {
     if (this.zoom) { const back = this.zoom.back; this.zoom = null; this.goTo(back); }
     this.bars = 0;
@@ -1029,7 +1118,7 @@ export class PixelWorld {
       if (!s) continue;
       const p = project(s.x, s.y);
       const k = this.reduce ? 0.25 : 1;
-      if (Math.random() < 0.9 * k) this.spawn('flame', p.x + (Math.random() - 0.5) * 12, p.y - Math.random() * 6, (Math.random() - 0.5) * 8, -25 - Math.random() * 30, 0.45 + Math.random() * 0.4, Math.random() < 0.4 ? 2 : 1, -20);
+      if (a.burn && Math.random() < 0.9 * k) this.spawn('flame', p.x + (Math.random() - 0.5) * 12, p.y - Math.random() * 6, (Math.random() - 0.5) * 8, -25 - Math.random() * 30, 0.45 + Math.random() * 0.4, Math.random() < 0.4 ? 2 : 1, -20);
       if (Math.random() < 0.35 * k) {
         const kind: Part['kind'] = a.style === 'frost' ? 'frost' : a.style === 'wind' ? 'wind' : a.style === 'quake' ? 'dust' : 'spark';
         this.spawn(kind, p.x + (Math.random() - 0.5) * 14, p.y - 8 - Math.random() * 22, (Math.random() - 0.5) * 20, -10 - Math.random() * 20, 0.4, 1);
@@ -1058,7 +1147,7 @@ export class PixelWorld {
         const sz = k < 0.3 ? 3 : k < 0.65 ? 2 : 1;
         this.px(q.x - 1, q.y - 1, rampAt(FX_COL[tr.style], k * 0.9), sz, sz);
       }
-      if (!this.reduce && Math.random() < 0.8) this.spawn('flame', this.ball.x, this.ball.y, (Math.random() - 0.5) * 10, -10, 0.35, 1, -10);
+      if (tr.burn && !this.reduce && Math.random() < 0.8) this.spawn('flame', this.ball.x, this.ball.y, (Math.random() - 0.5) * 10, -10, 0.35, 1, -10);
     }
     // Particles.
     for (const q of this.parts) {
@@ -1163,6 +1252,66 @@ export class PixelWorld {
       this.flash = Math.max(0, this.flash - dt * 4);
     }
     v.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawComics(dt);
+  }
+
+  /**
+   * Where comic panels open: at the side of the screen, over the command window, which is free while a play runs
+   * (the decision closes them). The window's top stays visible (beside the court: its title and the duel's two
+   * moves; below it: the info box with the result). Two slots side by side or stacked, whichever gives bigger
+   * panels; one big slot when two would be too small to read (a phone).
+   */
+  private layoutComics(L: Layout, titleH: number, rowH: number, infoH: number) {
+    const top = L.cols ? 10 + titleH + 4 + 2 * rowH + 10 : 10 + infoH + 10;
+    const a = { l: L.win.l + 12, t: L.win.t + top, w: L.win.w - 24, h: L.win.h - top - 12 };
+    // Frame: gutter and ink on both sides plus room for the tilt and the shadow; gap between two panels.
+    const F = 22, gap = 14;
+    const fit = (w: number, h: number) => Math.floor(Math.max(0, Math.min(w - F, ((h - F) * 4) / 3)));
+    const sideBySide = fit((a.w - gap) / 2, a.h), stacked = fit(a.w, (a.h - gap) / 2), one = fit(a.w, a.h);
+    let n = 2, w = Math.max(sideBySide, stacked);
+    const vertical = stacked > sideBySide;
+    if (w < 190 && one > w * 1.3) { n = 1; w = one; }
+    w = Math.min(w, 420);
+    const h = Math.round(w * 0.75), pw = w + 14, ph = h + 14;
+    this.comicW = w;
+    if (n === 1) this.comicSlots = [{ l: a.l + (a.w - pw) / 2, t: a.t }];
+    else if (vertical) this.comicSlots = [{ l: a.l + (a.w - pw) / 2, t: a.t }, { l: a.l + (a.w - pw) / 2, t: a.t + ph + gap }];
+    else { const x0 = a.l + (a.w - 2 * pw - gap) / 2; this.comicSlots = [{ l: x0, t: a.t }, { l: x0 + pw + gap, t: a.t }]; }
+    this.placeComics();
+  }
+  /** Panels in reading order: the oldest in the first slot (a panel slides over when the one before it closes). */
+  private placeComics() {
+    const w = this.comicW, h = Math.round(w * 0.75);
+    this.insets.forEach((ins, i) => {
+      const sl = this.comicSlots[Math.min(i, this.comicSlots.length - 1)];
+      const st = ins.el.style;
+      st.left = `${Math.round(sl.l)}px`; st.top = `${Math.round(sl.t)}px`;
+      ins.cv.style.width = `${w}px`; ins.cv.style.height = `${h}px`;
+    });
+  }
+  /** Draw every open panel at its clock (device resolution), close the ones whose time is up. */
+  private drawComics(dt: number) {
+    if (!this.insets.length) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(this.comicW * dpr), H = Math.round(this.comicW * 0.75 * dpr);
+    const look = (i: number) => (i >= 0 ? this.players[i]?.look ?? null : null);
+    let gone = false;
+    for (const ins of this.insets) {
+      ins.t += dt;
+      if (!ins.out && ins.life - ins.t < 0.15 && !this.reduce) { ins.out = true; ins.el.classList.add('out'); }
+      if (ins.t >= ins.life) { gone = true; continue; }
+      if (ins.cv.width !== W || ins.cv.height !== H) { ins.cv.width = W; ins.cv.height = H; }
+      const g = ins.g;
+      g.setTransform(W / ART_W, 0, 0, H / ART_H, 0, 0);
+      drawArt(g, ins.art, {
+        t: this.reduce ? artKey(ins.art, ins.res, ins.rt) : ins.t, a: look(ins.a), b: look(ins.b), res: ins.res, rt: ins.rt,
+        seed: ins.seed, word: ins.word, tone: ins.tone, still: this.reduce,
+      });
+    }
+    if (gone) {
+      this.insets = this.insets.filter((i) => { if (i.t < i.life) return true; i.el.remove(); return false; });
+      this.placeComics();
+    }
   }
 
   private netSlice(y: number, h: number): [number, number, number, number] {

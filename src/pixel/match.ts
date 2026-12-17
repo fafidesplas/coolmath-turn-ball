@@ -19,9 +19,10 @@ import { TECHS, isDefTech, type TechId } from '../techs';
 import { FIRE, SPECIALS, fireDelta, specialFor, type SpecialDef, type SpecialId } from '../specials';
 import { ArcCurve, COURT_H, COURT_W, HOOP, RIM, RIM_H, w3 } from './court';
 import { hairStyleFor, releaseIndex, tagLen, type Kit } from './sprites';
-import { PixelWorld, type CamMode, type Hatch, type PixelLook, type ScenePt } from './world';
+import { PixelWorld, type CamMode, type Hatch, type Inset, type PixelLook, type ScenePt } from './world';
 import { COMBOS, REACT_WORD, comboOdds, comboScoreVs, combosFor, reaction, type ComboPlan } from './combos';
 import { pxsfx } from './pxsfx';
+import type { ArtId } from './comic';
 
 export { COURT_W, COURT_H, HOOP };
 
@@ -213,6 +214,14 @@ type Pt = { x: number; y: number };
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 /** Top running speed on the court (m/s, at the peak of an eased move): a sprint, never faster. */
 const VMAX = 8.5;
+/**
+ * The comic panel of a duel's decisive moment (drawing and word), by its icon; a moment with a word of its own
+ * (ANKLES, CHARGE, BLOCKED / STUFFED) keeps it. Any other beaten defender: blown by.
+ */
+const INSET_OF: Record<string, [ArtId, string]> = {
+  steal: ['steal', 'STOLEN!'], block: ['block', 'BLOCKED!'], even: ['held', 'HELD!'], ball: ['rebound', 'MINE!'],
+  t_pump: ['bite', 'BIT!'], t_stepback: ['space', 'SPACE!'], t_iso: ['ankles', 'SHOOK!'], t_charge: ['charge', 'CHARGE!'],
+};
 /** Slower pace of the action while a duel resolves (1 = real time): three clear beats instead of a blur. */
 const DUEL_PACE = 0.8;
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -309,6 +318,13 @@ export class Match {
   private opts: OptionInfo[] = [];
   private previewId: string | null = null;
   private freed: number | null = null;
+  /**
+   * The defender who left his man to help on a drive (slot), while his man is still free: he stays in the help
+   * spot in front of the ball handler (where the play left him) instead of running back between turns.
+   */
+  private helper: number | null = null;
+  /** The teams are walking to their spots between a play and the next decision (the marking lines show). */
+  private settling = false;
   private tutIdx = -1;
   private stepIdx = 0;
   private hudKey = '';
@@ -462,6 +478,7 @@ export class Match {
       return { x: fx + ((tx - fx) / l) * d, y: fy + ((ty - fy) / l) * d };
     };
     const onBall = i === s.ball;
+    if (s.adv[i] > 0 && i === this.helper && !onBall) return this.helpSpot(b, z);
     if (s.adv[i] > 0) {
       // Beaten or helped away: trailing to the side.
       const p = toward(z.x, z.y, HOOP.x, HOOP.y, 1.6);
@@ -487,6 +504,63 @@ export class Match {
       p = { x: q.x + (b.x - q.x) * 0.08, y: q.y + (b.y - q.y) * 0.08 };
     }
     return { x: clamp(p.x, 0.5, COURT_W - 0.5), y: clamp(p.y, 0.5, COURT_H - 0.5) };
+  }
+
+  /**
+   * A pass that gets through is still contested, so the defense is seen playing: the passer's man gets a hand up,
+   * the defender nearest the lane lunges at the ball and misses it by a little (slow motion when it is close; on a
+   * pass that frees the catcher he is left dazed), and the others shift with the ball while it flies, the
+   * catcher's man closing out on the catch.
+   */
+  private contestPass(s: Poss, act: Act & { k: 'pass' }, b: Branch, wait: number, d: number) {
+    const h = this.att(s.ball), to = this.att(act.to), hd = this.def(s.ball);
+    const high = act.t === 'lob' || act.t === 'skip';
+    const flightT = act.t === 'bounce' ? 0.3 + d / 15 : act.t === 'lob' ? 0.55 + d / 25 : act.t === 'skip' ? 0.5 + d / 25 : (act.t === 'nolook' ? 0.14 : 0.18) + d / 14;
+    if (dist(hd.x, hd.y, h.x, h.y) < 2.4) {
+      this.later(wait * 0.4, () => { this.faceTo(hd, h.x, h.y); this.play(hd, 'Block_2', 60); hd.armsT = 0.5; if (high) this.jump(hd, 0.5, 0.45); });
+    }
+    const tx = to.x - h.x, ty = to.y - h.y, L2 = tx * tx + ty * ty || 1;
+    let lunger: Ent | null = null, lk = 0, gap = 9;
+    for (let j = 0; j < 3; j++) {
+      if (j === s.ball) continue;
+      const e = this.def(j);
+      const k = ((e.x - h.x) * tx + (e.y - h.y) * ty) / L2;
+      if (k < 0.3 || k > 0.95) continue;
+      const g = Math.hypot(e.x - (h.x + tx * k), e.y - (h.y + ty * k));
+      if (g < gap) { gap = g; lunger = e; lk = k; }
+    }
+    const skip: Ent[] = [h, to];
+    if (lunger && gap < 2.8) {
+      const e = lunger;
+      skip.push(e);
+      const lp = { x: h.x + tx * lk, y: h.y + ty * lk };
+      // Most of the way to the lane: his fingertips miss the ball by a little.
+      const l = Math.hypot(e.x - lp.x, e.y - lp.y) || 1;
+      const reach = Math.min(0.6, l);
+      const stop = { x: lp.x + ((e.x - lp.x) / l) * reach, y: lp.y + ((e.y - lp.y) / l) * reach };
+      const by = wait + flightT * lk;
+      this.later(Math.max(0, by - 0.32), () => {
+        this.faceTo(e, lp.x, lp.y);
+        this.glide(e, stop.x, stop.y, 0.3);
+        this.play(e, high ? 'Block_1' : 'Steal', 55);
+        if (high) this.jump(e, 0.7, 0.45);
+        e.armsT = 0.4;
+      });
+      // A close one gets a comic panel: the fingertips and the ball going by.
+      if (gap < 1.6) this.later(Math.max(0, by - 0.15), () => this.world.inset({ art: b.ev === 'feed' ? 'thread' : 'nearmiss', a: e.i, life: 1.4, word: b.ev === 'feed' ? 'THROUGH!' : 'SO CLOSE!', tone: 'mid' }));
+      this.later(by, () => {
+        this.world.puff(lp.x, lp.y, high ? 2.4 : 1.2, 'wind', 6);
+        if (gap < 1.6 && !this.o.reduceFx) { this.slow = Math.max(this.slow, 0.35); pxsfx.ooh(); }
+      });
+      if (b.ev === 'feed') this.later(by + 0.1, () => { e.daze = Math.max(e.daze, 1.0); });
+    }
+    const n = b.next;
+    if (n) this.later(wait, () => this.layout(n, this.shownStance, Math.max(0.5, flightT + 0.2), skip));
+  }
+
+  /** Where a help defender stops a drive: in front of the ball handler's spot, on his own man's side. */
+  private helpSpot(ball: { x: number; y: number }, man: { x: number; y: number }) {
+    return { x: clamp(ball.x + (HOOP.x - ball.x) * 0.25 + (man.x > ball.x ? 0.6 : -0.6), 0.5, COURT_W - 0.5), y: clamp(ball.y + 0.2, 0.5, COURT_H - 0.5) };
   }
 
   /** Everyone to their spot for state s (defense in move dm). Returns when the last one gets there. */
@@ -545,6 +619,7 @@ export class Match {
     this.world.overview();
     if (tut && this.tutIdx === tut.length - 1) this.heat[0] = FIRE.max;
     this.freed = null;
+    this.helper = null;
     for (const e of this.ents) { e.daze = 0; e.armsT = 0; }
     let ready = 1.2;
     if (first) {
@@ -629,6 +704,7 @@ export class Match {
 
   private openDecision() {
     const s = this.poss!;
+    this.settling = false;
     s.fire = this.heat[this.offense] >= FIRE.cost && !this.spent;
     this.phase = 'decide';
     this.previewId = null;
@@ -654,6 +730,7 @@ export class Match {
     }
     if (!this.userAttacks) this.showThreat();
     this.camDuel();
+    this.world.clearInsets();
     this.hooks.decision(true);
     this.pushHud();
     const news = this.fireNews.filter((t) => this.heat[t] >= FIRE.cost);
@@ -2160,6 +2237,15 @@ export class Match {
             this.jump(hd, dm === 'rim' ? 0.85 : 0.55, 0.6);
             hd.armsT = 0.6;
           });
+        } else if (dist(hd.x, hd.y, h.x, h.y) < 3.2) {
+          // Giving space: he still closes out late, a hand up as the ball leaves (too late to bother it).
+          this.later(Math.max(0, lead + wind - 0.3), () => {
+            this.faceTo(hd, h.x, h.y);
+            this.glide(hd, hd.x + (h.x - hd.x) * 0.35, hd.y + (h.y - hd.y) * 0.35, 0.3);
+            this.play(hd, 'Block_2', 70);
+            this.jump(hd, 0.35, 0.5);
+            hd.armsT = 0.5;
+          });
         }
         this.holder = null;
         this.shooter = h;
@@ -2169,6 +2255,12 @@ export class Match {
           const d = dist(h.x, h.y, HOOP.x, HOOP.y);
           const apex = dunk ? 0 : act.t === 'fade' ? shotApex(d) + 0.8 : act.t === 'layup' ? 0.35 : act.t === 'floater' ? shotApex(d) + 1.2 : sd ? shotApex(d) + 1.4 : shotApex(d);
           const dur = dunk ? 0.14 : act.t === 'layup' ? 0.4 : 0.75 + d * 0.035;
+          // A comic panel on the rim while the ball comes down: does it go in? Its word lands with the ball.
+          let rimIns: Inset | null = null;
+          if (b.ev !== 'block') this.later(dunk ? 0 : dur * 0.35, () => { rimIns = this.world.inset({ art: dunk ? 'dunk' : 'rim', a: h.i, life: 4 }); });
+          const rimWord = (w: string, good: boolean, res: 'make' | 'splash' | 'miss') => {
+            if (rimIns) { rimIns.word = w; rimIns.tone = good ? 'good' : 'bad'; rimIns.res = res; rimIns.rt = rimIns.t; rimIns.life = rimIns.t + 1.3; }
+          };
           // Bank shots go off the glass first.
           const viaBoard = (to: Vector3, onLand: () => void) => {
             if (act.t !== 'bank') { this.fly(from, to, apex, dur, onLand); return; }
@@ -2194,6 +2286,7 @@ export class Match {
             viaBoard(RIM.clone().add(new Vector3(0, 0.12, 0)), () => {
               this.world.kickNet();
               sfx.swish();
+              rimWord(b.ev === 'and1' ? 'AND ONE!' : dunk ? 'SLAM!' : pts > 1 ? 'SPLASH!' : 'SWISH!', h.team === 0, pts > 1 && !dunk ? 'splash' : 'make');
               if (h.team === 0) sfx.cheer();
               this.score[h.team] += pts;
               this.lines[h.pl.uid].pts += pts;
@@ -2221,6 +2314,7 @@ export class Match {
             viaBoard(front, () => {
               this.world.kickRim();
               sfx.rim();
+              rimWord('CLANK!', h.team !== 0, 'miss');
               this.scramble(reb, h, b.ev === 'oreb');
             });
             say(1.3); next(2.6);
@@ -2263,6 +2357,7 @@ export class Match {
             this.world.callout(this.pos3(to, 2.6), icon(b.ev === 'feed' ? 'up' : 'check', 24), tone);
             if (b.ev === 'feed') { const td = this.def(act.to); td.daze = 1.2; }
           });
+          this.contestPass(s, act, b, wait, d);
           say(0.8 + wait); next(1.8 + wait);
         } else {
           const thief = this.def(act.to);
@@ -2277,7 +2372,7 @@ export class Match {
             sfx.steal();
             this.holder = thief;
             this.lines[thief.pl.uid].steals++;
-            this.decisive(thief, 'steal', tone);
+            this.decisive(thief, 'steal', tone, '', 0.45, { art: 'pick' });
           }, kk);
           say(0.8 + wait); next(1.9 + wait);
         }
@@ -2371,7 +2466,7 @@ export class Match {
             this.glide(hd, p.x, p.y, 0.75);
             if (b.ev === 'help' && b.freed !== undefined) {
               const helper = this.def(b.freed);
-              const hp = { x: z.x + (HOOP.x - z.x) * 0.25 + (helper.x > z.x ? 0.6 : -0.6), y: z.y + 0.2 };
+              const hp = this.helpSpot(z, ZONES[s.zones[b.freed]]);
               this.later(0.25, () => this.glide(helper, hp.x, hp.y, 0.5));
               this.later(0.8, () => this.world.callout(this.pos3(this.att(b.freed!), 2.6), icon('check', 24), userTone(this.userAttacks)));
             }
@@ -2516,7 +2611,7 @@ export class Match {
               this.play(thief, 'Steal', 60);
               this.play(mate, 'Jab', 45);
               thief.armsT = 0.4;
-              this.fly(this.hand(mate), w3(lp.x, lp.y, 1.4), 0.2, 0.25, () => { sfx.steal(); this.holder = thief; this.lines[thief.pl.uid].steals++; this.decisive(thief, 'steal', tone); });
+              this.fly(this.hand(mate), w3(lp.x, lp.y, 1.4), 0.2, 0.25, () => { sfx.steal(); this.holder = thief; this.lines[thief.pl.uid].steals++; this.decisive(thief, 'steal', tone, '', 0.45, { art: 'pick' }); });
             } else {
               this.play(mate, 'Jab', 45);
               this.fly(this.hand(mate), target, 0.3, 0.25, () => { this.holder = h; if (b.ev === 'open') this.world.callout(this.pos3(h, 2.6), icon('check', 24), tone); });
@@ -2575,9 +2670,13 @@ export class Match {
    * Beat 3, the result: on the decisive moment (steal, block, charge, rebound, a beaten defender) the action
    * holds for a moment with a big icon over the player who decided it. The ball stays where it is, in view.
    */
-  private decisive(e: Ent, ic: string, tone: Tone, word = '', hold = 0.45) {
+  private decisive(e: Ent, ic: string, tone: Tone, word = '', hold = 0.45, o: { vs?: Ent; art?: ArtId } = {}) {
     this.world.stamp(this.pos3(e, 3.1), ic, tone, word);
     this.freeze = Math.max(this.freeze, hold);
+    // A comic panel that draws the moment (a: the one who decided it, b: his opponent in it).
+    const vs = o.vs ?? this.ents.find((x) => x.team !== e.team && x.slot === e.slot)!;
+    const [art, w0] = word === 'ANKLES' ? ['ankles', ''] as const : INSET_OF[ic] ?? ['blowby', 'GONE!'] as const;
+    this.world.inset({ art: o.art ?? art, a: e.i, b: vs.i, word: word ? `${word}!` : w0, tone });
   }
 
   private dunkTag(e: Ent, running: boolean) {
@@ -2613,7 +2712,7 @@ export class Match {
     pxsfx.squeak();
     const grab = () => {
       this.holder = reb;
-      this.decisive(reb, 'ball', reb.team === 0 ? 'good' : 'bad', '', 0.4);
+      this.decisive(reb, 'ball', reb.team === 0 ? 'good' : 'bad', '', 0.4, { vs: rival });
       if (offensive) this.world.cheer(0.6);
     };
     if (floor) {
@@ -2682,6 +2781,8 @@ export class Match {
     if (b.next) {
       this.poss = b.next;
       if (b.ev === 'help' || b.ev === 'slip') this.freed = b.freed ?? null;
+      if (b.ev === 'help') this.helper = b.freed ?? null;
+      else if (this.helper !== null && !(b.next.adv[this.helper] > 0)) this.helper = null;
       const nh = this.att(b.next.ball);
       if (this.flight || (this.holder && this.holder !== nh)) {
         // The ball is still on its way, or in the wrong hands: it goes to the handler in plain sight.
@@ -2692,13 +2793,17 @@ export class Match {
         this.flight = null;
         this.looseBall = null;
       }
-      const T = this.layout(b.next, this.shownStance, 0.45);
+      // Everyone walks to the next spots in plain sight (a little slower than a sprint), the marking lines on:
+      // a defender who changes man or runs back is seen doing it.
+      this.settling = true;
+      const T = this.layout(b.next, this.shownStance, 0.6, [], 7);
       this.world.overview();
       this.pushHud();
       this.later(Math.max(0.7, T + 0.15), () => this.openDecision());
       return;
     }
     // Possession over. Whoever won the ball (rebound, steal, block) keeps it to clear it out.
+    this.helper = null;
     this.nextHandler = this.holder && this.holder.team !== this.offense ? this.holder : null;
     this.world.overview();
     this.possN[this.offense]++;
@@ -2865,7 +2970,7 @@ export class Match {
     W.setHandler(this.holder && !this.flight ? this.pos3(this.holder) : null);
     // Who guards whom: a marking line from each defender to his man while the teams set up and decide. On
     // defense, the human's on-ball defender is "you" (a shield under his feet) and his line is the bold one.
-    if (s && (this.phase === 'intro' || this.phase === 'decide')) {
+    if (s && (this.phase === 'intro' || this.phase === 'decide' || this.settling)) {
       W.setTethers([0, 1, 2].map((j) => {
         const d = this.def(j), a = this.att(j);
         return { ax: d.x, ay: d.y, bx: a.x, by: a.y, strong: j === s.ball, mine: !this.userAttacks && j === s.ball };

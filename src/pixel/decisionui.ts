@@ -1,4 +1,8 @@
-// Battle command window (JRPG style). One bordered window below the stage with a hand cursor:
+// Battle command window (JRPG style). One bordered window below the stage with a hand cursor.
+// Simple menu (default): one list, every row a concrete move with its technique already picked (the best one now):
+//   Attack:  the shot (the dunk when it is on), a pass to each teammate, a dribble, a play, and the special when the
+//            Fire meter is full. Defense: one move per family (press, give space, deny), the best one against the tell.
+// Full menu (pause menu):
 //   Attack:  Shoot / Dribble / Pass / Play / Combo  ->  the moves of that kind  ->  the target, when there is more than one.
 //   Combo lists the combined plays (alley-oop, pick and roll, give and go...); its target is the teammate.
 //   Defense: Press / Steal / Contest / Give space / More  ->  Block / Charge / Deny.
@@ -29,6 +33,9 @@ const SHORT: Partial<Record<TechId, string>> = {
   behind: 'Behind back', backdown: 'Back down', screen: 'Screen cut', pnr: 'Pick & roll', giveandgo: 'Give & go',
   iso: 'Clear-out', pop: 'Pick & pop', handoff: 'Hand-off', space: 'Give space', charge: 'Charge', deny: 'Deny',
 };
+
+/** Simple menu: one word per pass technique, so "Bounce #11" fits the row (a chest pass is just "Pass"). */
+const PASS_WORD: Partial<Record<TechId, string>> = { chest: 'Pass', bounce: 'Bounce', lob: 'Lob', nolook: 'No-look', skip: 'Skip' };
 
 type Level =
   | { k: 'root' }
@@ -90,6 +97,8 @@ export class DecisionUI {
   private titleEl: HTMLElement;
   private infoEl: HTMLElement;
   private lastPointer = 'mouse';
+  /** Simple menu: one level, a few concrete moves. Off: the full menu (kinds, techniques, targets). */
+  simple = true;
 
   constructor(root: HTMLElement, private match: () => Match | null) {
     this.el = root;
@@ -123,6 +132,14 @@ export class DecisionUI {
     this.build(true);
   }
 
+  /** Switch between the simple and the full menu (pause menu); an open menu starts over at its first level. */
+  setSimple(on: boolean) {
+    this.simple = on;
+    this.stack = [];
+    this.level = { k: 'root' };
+    if (this.open) { this.match()?.preview(null); this.build(true); }
+  }
+
   /** Between duels: the window says whose turn it is. */
   idle(side: 'att' | 'def' | '') {
     if (this.open) return;
@@ -154,7 +171,16 @@ export class DecisionUI {
     const rows: Row[] = [];
     const L = this.level;
     let title = '';
-    if (info.side === 'att') {
+    if (this.simple && L.k === 'root') {
+      title = info.side === 'att' ? `${icon('ball', 16)}<span>ATTACK</span>` : `${icon('protect', 16)}<span>DEFENSE</span>`;
+      for (const o of info.side === 'att' ? this.flatAtt() : this.flatDef()) {
+        rows.push({
+          // On attack every row is already its kind's best answer to the tell: the edge stays in the info box only.
+          key: o.id, name: this.flatName(o), ic: this.flatIcon(o), opt: o, pct: o.main, edge: info.side === 'def' ? o.edge : undefined, special: !!o.sp, hint: o.hint,
+          go: () => this.confirm(o), show: () => m.preview(o.id),
+        });
+      }
+    } else if (info.side === 'att') {
       if (L.k === 'root') {
         title = `${icon('ball', 16)}<span>ATTACK</span>`;
         for (const k of KINDS) {
@@ -226,7 +252,7 @@ export class DecisionUI {
     this.titleEl.innerHTML = title;
     this.listEl.innerHTML = rows.map((r, i) => `
       <button class="row ${r.disabled ? 'dis' : ''} ${r.special ? 'sp' : ''} ${r.hint ? 'hint' : ''}" data-i="${i}" role="menuitem" ${r.disabled && !r.line ? 'aria-disabled="true"' : ''}>
-        ${HAND}<span class="ri">${icon(r.ic, 32)}</span><span class="rn">${r.name}</span>${this.edgeHTML(r.edge, true)}
+        ${HAND}<span class="ri">${icon(r.ic, 32)}</span><span class="rn ${r.name.length > 9 ? 'long' : ''}">${r.name}</span>${this.edgeHTML(r.edge, true)}
       </button>`).join('');
     // Cursor: the hinted row, else the first live one (keeps the slot when coming back up).
     if (fresh || this.cur >= rows.length || rows[this.cur]?.disabled) {
@@ -235,6 +261,59 @@ export class DecisionUI {
     }
     this.moveTo(this.cur, true);
     this.moreMark();
+  }
+
+  // ---------------------------------------------------------------- simple menu
+  /**
+   * Attack, one row per choice that matters: the shot (the dunk when it is on), a pass to each teammate, a dribble,
+   * a play (cut or combined play), and the special when the Fire meter is full. Each row is the best technique of
+   * its kind now: its chance, plus its edge against the defense's tell (a three counts double, it is worth 2).
+   */
+  private flatAtt(): OptionInfo[] {
+    const live = this.opts.filter((o) => !o.disabled);
+    const score = (o: OptionInfo) => o.main * (o.kind === 'shoot' && o.label === 'Three' ? 2 : 1) + (o.edge ?? 0) * 12 + (o.hint ? 1000 : 0);
+    const best = (l: OptionInfo[]) => l.slice().sort((a, b) => score(b) - score(a))[0];
+    const out: OptionInfo[] = [];
+    const add = (o: OptionInfo | undefined) => { if (o) out.push(o); };
+    const plain = live.filter((o) => !o.sp);
+    const shots = plain.filter((o) => o.kind === 'shoot');
+    add(shots.find((o) => o.tech === 'dunk') ?? best(shots));
+    const passes = plain.filter((o) => o.kind === 'pass' && o.act?.k === 'pass');
+    const mates = [...new Set(passes.map((o) => (o.act as { to: number }).to))].sort((a, b) => a - b);
+    for (const to of mates) add(best(passes.filter((o) => (o.act as { to: number }).to === to)));
+    add(best(plain.filter((o) => o.kind === 'drive')));
+    add(best(plain.filter((o) => o.kind === 'cut' || o.kind === 'combo')));
+    add(best(live.filter((o) => o.sp)));
+    return out;
+  }
+  /** Defense: one move per family (press, give space, deny), the one that does best against the attack's tell. */
+  private flatDef(): OptionInfo[] {
+    const out: OptionInfo[] = [];
+    for (const st of ['press', 'space', 'deny']) {
+      const l = this.opts.filter((o) => o.kind === st && !o.disabled);
+      const b = l.slice().sort((a, c) => (c.edge ?? 0) - (a.edge ?? 0) || c.main - a.main)[0];
+      if (b) out.push(b);
+    }
+    return out;
+  }
+  /**
+   * A row's name, read at a glance: the move, and for a pass who it goes to ("Pass #7", "Bounce #7"). Plays and
+   * combined plays name only the play: the court shows who runs where.
+   */
+  private flatName(o: OptionInfo): string {
+    if (o.sp) return SPECIALS[o.sp].name;
+    const cb = o.group ? comboOf(o.group) : null;
+    if (cb) return cb.short;
+    if (o.kind === 'shoot') return o.label;
+    if (o.kind === 'pass') return `${PASS_WORD[o.tech] ?? 'Pass'} ${o.short ?? ''}`.trim();
+    return SHORT[o.tech] ?? (o.kind === 'press' || o.kind === 'space' || o.kind === 'deny' ? defName(o.tech) : TECHS[o.tech].name);
+  }
+  private flatIcon(o: OptionInfo): string {
+    if (o.sp) return 'fire';
+    const cb = o.group ? comboOf(o.group) : null;
+    if (cb) return cb.icon;
+    if (o.kind === 'shoot' && o.label === 'Three') return 't_three';
+    return TECHS[o.tech]?.icon ?? 'ball';
   }
 
   /** A down arrow over the bottom of the list when more rows are below (an overlay: nothing moves). */
@@ -329,7 +408,8 @@ export class DecisionUI {
     if (!r) return `<div class="wi-num"></div><div class="wi-edge"></div><div class="wi-line"></div>${this.buttonsHTML(false, false)}`;
     const kindIc = info?.side === 'def' ? 'protect' : r.opt ? KIND_ICON[r.opt.kind as UiKind] ?? 'ball' : r.ic;
     const num = r.pct !== undefined && !r.disabled ? `<span class="wi-ic">${icon(r.special ? 'fire' : kindIc, 32)}</span><b class="${r.pct >= 100 ? 'w3' : ''}">${r.pct}<small>%</small></b>` : r.line ? `<span class="wi-ic">${icon('lock', 32)}</span>` : '';
-    const vs = tell && r.edge !== undefined && !r.disabled ? `${this.edgeHTML(r.edge)}<span class="wi-vs">vs</span><span class="wi-tell">${icon(tell.icon, 32)}</span>` : '';
+    const edge = r.edge ?? r.opt?.edge;
+    const vs = tell && edge !== undefined && !r.disabled ? `${this.edgeHTML(edge)}<span class="wi-vs">vs</span><span class="wi-tell">${icon(tell.icon, 32)}</span>` : '';
     const line = r.line ?? (r.hint ? info?.hint ?? '' : r.special ? 'FIRE' : r.opt?.combo ? `${r.opt.combo.steps} STEPS` : '');
     return `<div class="wi-num">${num}</div><div class="wi-edge">${vs}</div><div class="wi-line ${r.special ? 'fire' : ''}">${line}</div>${this.buttonsHTML(back, !r.disabled)}`;
   }
@@ -340,6 +420,21 @@ export class DecisionUI {
     const m = this.match();
     if (!m) return;
     const L = this.level;
+    if (this.simple && L.k === 'root') {
+      // Simple menu: a tap on a teammate picks the row that goes to him (the pass, else the play).
+      const id = m.optionAt(x, y, null) ?? m.optionAt(x, y, 'combo');
+      const o = id ? this.opts.find((q) => q.id === id) : null;
+      if (!o) return;
+      const to = (q?: OptionInfo) => q?.targetNum ?? (q?.act?.k === 'pass' ? q.act.to : undefined);
+      let i = this.rows.findIndex((r) => r.opt?.id === o.id);
+      if (i < 0) i = this.rows.findIndex((r) => r.opt?.kind === o.kind && r.opt.short !== undefined && r.opt.short === o.short);
+      if (i < 0 && o.kind === 'pass') i = this.rows.findIndex((r) => r.opt?.kind === 'pass' && to(r.opt) === to(o));
+      if (i < 0) return;
+      if (i === this.cur) { this.activate(i); return; }
+      this.moveTo(i, true);
+      sfx.tick();
+      return;
+    }
     const kind = L.k === 'kind' || L.k === 'target' ? L.kind : null;
     const group = L.k === 'target' ? L.group : undefined;
     const id = m.optionAt(x, y, kind === 'shoot' ? null : kind, group) ?? m.optionAt(x, y, null);

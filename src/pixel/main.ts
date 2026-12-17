@@ -36,6 +36,10 @@ const setCam = (m: CamMode) => { (save as unknown as { cam?: CamMode }).cam = m;
 const CAM_NAME: Record<CamMode, string> = { full: 'Full', soft: 'Soft', off: 'Off' };
 const camButtons = () => (['full', 'soft', 'off'] as CamMode[]).map((c) =>
   `<button class="btn camb" data-cam="${c}" aria-pressed="${camOf() === c}">${icon(camOf() === c ? 'check' : 'slot', 16)}<span>${CAM_NAME[c]}</span></button>`).join('');
+/** Command menu, kept in the pixel save: simple (one list of concrete moves, the default) or full. */
+const simpleOf = () => (save as unknown as { fullMenu?: boolean }).fullMenu !== true;
+const setSimple = (on: boolean) => { (save as unknown as { fullMenu?: boolean }).fullMenu = !on; persist(save); };
+const menuBtn = () => `${icon(simpleOf() ? 'act' : 'team', 20)} Menu: ${simpleOf() ? 'simple' : 'full'}`;
 const coinsHTML = () => `<div class="coins">${icon('coin', 20)}<b>${save.coins}</b></div>`;
 
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
@@ -259,9 +263,10 @@ function howScreen() {
   const card = (ic: string, title: string, body: string) => `<section class="hcard"><div class="hi">${ic}</div><div><h3>${title}</h3><p>${body}</p></div></section>`;
   mount(`${topBar('How to Play')}
     <div class="how">
+      ${card(`${icon('ball', 26)}${icon('act', 26)}`, 'Your turn: one list', 'Your best shot, a pass to each teammate, your best dribble and your best play, each with its move already picked. Point at one to see it on the court, pick it again to play it. Pause > Menu: full lists every move.')}
       ${card(`${icon('t_dunk', 26)}${icon('shoot', 26)}`, 'Your turn: shoot', 'Dunk, layup, floater, jump shot, three or fadeaway. The dunk is the best finish: at the post, or from the elbow once you beat your man. A shot blocker can stuff it.')}
       ${card(`${icon('t_cross', 24)}${icon('t_between', 24)}${icon('t_backdown', 24)}`, 'Your turn: dribble', 'Crossover, between the legs, behind the back, spin, euro step, back down, hesitation, step-back, pump fake. Beat your man and you are open: then dunk or shoot.')}
-      ${card(`${icon('t_rim', 24)}${icon('t_contest', 24)}${icon('t_charge', 24)}`, 'Their turn: defend', 'Press, Steal, Contest, Give space, Block, Take the charge or Deny pass. Each one says what it stops and what beats it. You both pick at the same time.')}
+      ${card(`${icon('t_rim', 24)}${icon('t_contest', 24)}${icon('t_charge', 24)}`, 'Their turn: defend', 'Three choices: press, give space or deny the pass, each played with the move that does best against what they will likely do (steal, contest, block, take the charge...). You both pick at the same time.')}
       ${card(`${icon('up', 24)}${icon('cross', 24)}`, 'Beat their move', 'The icon over their player is what they will likely do. Up arrow: your move beats it. Cross: it loses to it.')}
       ${card(`${icon('fire', 30)}`, 'Fire and specials', `Win duels to fill your Fire meter (${FIRE.max} flames: +1 per duel won, +2 per steal, pick, block or charge, +1 per forced miss, -1 per turnover). Full Fire unlocks each player's signature special for one move. Every special has a defense that stops it.`)}
       ${card(`${icon('t_pnr', 24)}${icon('t_iso', 24)}${icon('t_pop', 24)}`, 'Plays and passes', 'Players learn passes and team plays (pick and roll, clear-out, hand-off...) by leveling up and training. Shots, dribble moves and defense are the same for everyone.')}
@@ -299,6 +304,7 @@ function bindMatch(el: HTMLElement, rival: RivalTeam | null, opts: MatchOptions)
   const win = el.querySelector<HTMLElement>('#win')!;
   let bannerT = 0, cutT = 0, resT = 0;
   dui = new DecisionUI(win, () => match);
+  dui.simple = simpleOf();
   const team = save.roster.slice(0, 3);
   const foe = rival ? rival : RIVALS[0];
   const m = new Match(stage, [
@@ -374,6 +380,7 @@ function bindMatch(el: HTMLElement, rival: RivalTeam | null, opts: MatchOptions)
     ov.innerHTML = `<div class="panel"><h2>Paused</h2>
       <button class="btn primary" id="resume">${icon('play', 22)} Resume</button>
       <button class="btn" id="pfx">${icon(save.reduceFx ? 'even' : 'fire', 20)} FX ${save.reduceFx ? 'low' : 'full'}</button>
+      <button class="btn" id="pmenu">${menuBtn()}</button>
       <div class="camsel" role="group" aria-label="Camera"><span class="camh">${icon('scout', 16)}Camera</span><div class="camrow">${camButtons()}</div>
         <small class="camnote">${save.reduceFx ? 'FX low: the camera stays still' : '&nbsp;'}</small></div>
       <button class="btn ghost" id="quit">${icon('cross', 20)} Quit</button></div>`;
@@ -384,6 +391,12 @@ function bindMatch(el: HTMLElement, rival: RivalTeam | null, opts: MatchOptions)
       m.setReduceFx(!!save.reduceFx);
       (e.currentTarget as HTMLElement).innerHTML = `${icon(save.reduceFx ? 'even' : 'fire', 20)} FX ${save.reduceFx ? 'low' : 'full'}`;
       ov.querySelector('.camnote')!.innerHTML = save.reduceFx ? 'FX low: the camera stays still' : '&nbsp;';
+    });
+    ov.querySelector('#pmenu')!.addEventListener('click', (e) => {
+      sfx.tap();
+      setSimple(!simpleOf());
+      dui?.setSimple(simpleOf());
+      (e.currentTarget as HTMLElement).innerHTML = menuBtn();
     });
     ov.querySelector('.camrow')!.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cam]');

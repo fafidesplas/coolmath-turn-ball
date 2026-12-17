@@ -524,3 +524,17 @@ h1, h2, h3 { font-weight: 700; letter-spacing: 1px; }
 /* Callouts point at their player: a small tail under the box. */
 .callout::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff7ea; }
 .callout.big::after { display: none; }
+/* Long move names (simple menu): a smaller size so the whole name fits the row. */
+.row .rn.long { font-size: 0.78em; }
+/* Comic panels (close-ups over the court): the word on a plate under the panel. Tone by plate and border. */
+/* Comic panels: at the side of the screen, over the command window while a play runs. A paper gutter, an ink
+   border and a hard shadow, slightly tilted; they pop in and slide along when the one before them closes. */
+.px-comics { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 7; pointer-events: none; }
+.px-comics .comic { position: absolute; padding: 4px; background: #fff7ea; box-shadow: 0 0 0 3px #1b1029, 7px 8px 0 3px #0a0612b3;
+  transform: rotate(var(--rot)); transition: left 0.22s cubic-bezier(.3, 1.3, .5, 1), top 0.22s cubic-bezier(.3, 1.3, .5, 1);
+  animation: comicin 0.24s cubic-bezier(.25, 1.6, .5, 1) both; }
+.px-comics .comic canvas { display: block; border: 3px solid #1b1029; box-sizing: content-box; }
+.px-comics .comic.out { animation: comicout 0.15s ease-in both; }
+.px-comics .comic.still { animation: none; transition: none; }
+@keyframes comicin { from { transform: rotate(calc(var(--rot) * 4)) scale(0.3); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(var(--rot)) scale(1); opacity: 1; } }
+@keyframes comicout { to { transform: rotate(var(--rot)) scale(0.8) translateY(8px); opacity: 0; } }

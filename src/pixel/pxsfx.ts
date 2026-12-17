@@ -67,6 +67,16 @@ export const pxsfx = {
   crowd: (k = 1) => { noise(0.9 + k * 0.5, 0.05 + k * 0.05, 900, 0.15); noise(0.7 + k * 0.4, 0.03 + k * 0.03, 2200, 0.1, 0.05); },
   /** The crowd goes "ooh" (blocks, steals). */
   ooh: () => { noise(0.7, 0.06, 420, 0.12, 0, 4); tone(220, 0.5, 'triangle', 0.02, 180, 0.05); },
+  /** A ball thrown hard (passes): a short rising whoosh. */
+  whoosh: () => noise(0.16, 0.06, 2600, 0.02, 0, 1.5),
+  /** The combo goes up: a rising arpeggio, one note higher per pass in a row. */
+  combo: (n: number) => {
+    const base = 523 * Math.pow(2, Math.min(8, Math.max(0, n - 2)) * 2 / 12);
+    [1, 1.26, 1.5].forEach((m, i) => tone(base * m, 0.1, 'square', 0.035, undefined, i * 0.055));
+    if (n >= 4) tone(base * 2, 0.22, 'triangle', 0.04, base * 2.5, 0.17);
+  },
+  /** Bodies collide (a screen, a stopped drive): a dull thud. */
+  thud: () => { tone(110, 0.14, 'square', 0.06, 55); noise(0.1, 0.08, 500, 0.005); },
   /** Dunk: a low thump on the rim. */
   slam: () => { tone(90, 0.25, 'square', 0.07, 45); noise(0.18, 0.1, 300, 0.005); },
 };
