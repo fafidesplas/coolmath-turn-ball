@@ -25,8 +25,13 @@ import { ZONES } from '../rules';
 import { PixelWorld, project, type PixelLook, type ScenePt } from '../pixel/world';
 
 // ---------------------------------------------------------------- tuning
-/** Balls in a game: we attack the odd ones, the rival the even ones. */
-const POSSESSIONS = 12;
+/**
+ * By default you only attack: a few balls to score as many points as you can. With ?defense it is a match against the
+ * rival: we attack the odd balls, they attack the even ones and we defend.
+ */
+const VERSUS = new URLSearchParams(location.search).has('defense');
+/** Balls in a game. */
+const POSSESSIONS = VERSUS ? 12 : 6;
 const TURNS = 8;
 const BEAT = 1.0;
 const STEP = 1 / 60;
@@ -482,9 +487,10 @@ function mountScreen() {
     <div class="tb-hud" id="hud">
       <div class="tsb" style="--foe:${FOE.color}">
         <span class="sb-team" id="t0">${USER_TEAM.short}</span><b class="sb-pts" id="s0">0</b>
-        <b class="sb-pts sb-them" id="s1">0</b><span class="sb-team sb-foe" id="t1">${FOE_SHORT}</span>
+        ${VERSUS ? `<b class="sb-pts sb-them" id="s1">0</b><span class="sb-team sb-foe" id="t1">${FOE_SHORT}</span>` : ''}
         <span class="sb-cell"><span class="sb-lbl">BALL</span><b id="possn">1/${POSSESSIONS}</b></span>
         <span class="sb-cell sb-clock" id="moves" role="img"><span class="sb-lbl">TURNS</span><b id="clock">8</b></span>
+        ${VERSUS ? '' : `<span class="sb-cell sb-best"><span class="sb-lbl">BEST</span><b id="best">${best()}</b></span>`}
       </div>
       <span class="sb-combo" id="combo"></span>
       <a class="th-back" href="../menu/" aria-label="Modes">${vic('back', 18)}</a>
@@ -499,7 +505,7 @@ function mountScreen() {
       <div class="ts-card">
         <span class="ts-kick">${USER_TEAM.name} vs ${FOE.name}</span>
         <h1>Turn Ball <b>3v3</b></h1>
-        <p class="ts-lead">${POSSESSIONS / 2} balls each, turn by turn: the court waits for you. Choose on the court.</p>
+        <p class="ts-lead">${VERSUS ? `${POSSESSIONS / 2} balls each` : `${POSSESSIONS} balls to score all you can`}, turn by turn: the court waits for you. Choose on the court.</p>
         <ul>
           <li><span class="tchip demo mate open"><span class="tin"><i class="sg n">#11</i><i class="sg t">OPEN</i></span></span><span>Tap a <b>teammate</b> to pass to him.</span></li>
           <li><span class="tchip demo rim shot"><span class="tin"><i class="sg n">${vic('hoop', 14)}</i><i class="sg t">3PT 38%</i></span></span><span>Tap the <b>rim</b> to shoot.</span></li>
@@ -507,7 +513,7 @@ function mountScreen() {
           <li><span class="tchip demo self ball"><span class="tin"><i class="sg n">${vic('ball', 14)}#3</i></span></span><span>Tap the <b>ball handler</b> to fake or hold.</span></li>
           <li><span class="tchip demo mate gold"><span class="tin"><i class="sg n">#55</i><i class="sg t">ALLEY-OOP</i></span></span><span>Passes in a row build a <b>combo</b>: a dunk scores 2 &times; combo.</span></li>
           <li><span class="tp-sp">&#9733; Special</span><span>Each player has his own moves.</span></li>
-          <li><span class="tchip demo idea bad"><span class="tin"><i class="sg n">${vic('dribble', 14)}DRIVE</i><i class="sg t">60%</i></span></span><span>On <b>defense</b>, read their ball handler: stop the move he is thinking of.</span></li>
+          ${VERSUS ? `<li><span class="tchip demo idea bad"><span class="tin"><i class="sg n">${vic('dribble', 14)}DRIVE</i><i class="sg t">60%</i></span></span><span>On <b>defense</b>, read their ball handler: stop the move he is thinking of.</span></li>` : ''}
         </ul>
         <p id="res"></p>
         <button class="tp-go big" id="go">${vic('play', 18)} Play</button>
@@ -1986,9 +1992,8 @@ function finishPoss() { live = false; busy = false; hurry = false; slow = 0; wor
 // ---------------------------------------------------------------- HUD and the game
 function hud() {
   $('s0').textContent = String(scores[0]);
-  $('s1').textContent = String(scores[1]);
   $('t0').classList.toggle('has', !flip());
-  $('t1').classList.toggle('has', flip());
+  if (VERSUS) { $('s1').textContent = String(scores[1]); $('t1').classList.toggle('has', flip()); }
   $('possn').textContent = `${Math.max(1, Math.min(poss, POSSESSIONS))}/${POSSESSIONS}`;
   // The shot clock: turns left (red when it is about to run out).
   const mv = $('moves');
@@ -2002,8 +2007,8 @@ function hud() {
   c.classList.toggle('foe', flip());
 }
 async function possession() {
-  // We attack the odd balls, the rival the even ones (the sprites swap roles before anyone is placed).
-  side = poss % 2 === 0 ? 'us' : 'them';
+  // In a match we attack the odd balls, the rival the even ones (the sprites swap roles before anyone is placed).
+  side = VERSUS && poss % 2 === 1 ? 'them' : 'us';
   sim = newSim();
   for (const e of ents) { e.act = null; e.glide = null; e.jumpT = 0; }
   world.fxClear();
@@ -2024,6 +2029,9 @@ async function possession() {
   await new Promise<void>((res) => { ended = res; });
   ended = null;
 }
+/** Best score when you only attack. */
+function best(): number { try { return Number(localStorage.getItem('trio-best-attack') || 0); } catch { return 0; } }
+function saveBest(v: number) { try { localStorage.setItem('trio-best-attack', String(v)); } catch { /* private mode */ } }
 /** Wins, losses and ties against the rival. */
 function record(): number[] { try { const r = JSON.parse(localStorage.getItem('trio-record') || '[0,0,0]'); return Array.isArray(r) && r.length === 3 ? r.map(Number) : [0, 0, 0]; } catch { return [0, 0, 0]; } }
 function saveRecord(r: number[]) { try { localStorage.setItem('trio-record', JSON.stringify(r)); } catch { /* private mode */ } }
@@ -2035,6 +2043,16 @@ async function game() {
     scores[0] = scores[1] = 0; poss = 0;
     while (poss < POSSESSIONS) await possession();
     side = 'us';
+    if (!VERSUS) {
+      const u = scores[0], b = best();
+      if (u > b) saveBest(u);
+      $('best').textContent = String(Math.max(u, b));
+      $('res').innerHTML = `FINAL <b>${u} PTS</b><br>${u > b ? '<em>NEW BEST!</em>' : `BEST ${b}`}`;
+      $('go').innerHTML = `${vic('play', 18)} Play again`;
+      sfx.buzzer();
+      hud();
+      continue;
+    }
     const [u, t] = scores;
     const rec = record();
     rec[u > t ? 0 : u < t ? 1 : 2] += 1;
