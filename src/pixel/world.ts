@@ -207,6 +207,11 @@ export class PixelWorld {
    * 1x screens), the picture drawn at that scale is stretched to fill it (nearest neighbor). Off by default.
    */
   fill = false;
+  /**
+   * Only the court: no HUD row and no command window around it. The court takes the whole screen and the HUD box
+   * is a strip over its top edge (the page puts its own interface over the court). Off by default.
+   */
+  bare = false;
   layout: Layout | null = null;
   onLayout: ((l: Layout) => void) | null = null;
   private view: HTMLCanvasElement;
@@ -277,7 +282,13 @@ export class PixelWorld {
     const fit = (availW: number, availH: number) => Math.max(1, Math.floor(Math.min((availW * dpr) / VIEW_W, (availH * dpr) / VIEW_H)));
     const minSideW = 300;
     let side: boolean, s: number, q: number;
-    if (this.fill) {
+    if (this.bare) {
+      const bp = small ? 4 : 12;
+      side = false;
+      q = this.fill ? Math.max(1 / dpr, Math.min((W - 2 * bp) / VIEW_W, (H - 2 * bp) / VIEW_H)) : fit(W - 2 * bp, H - 2 * bp) / dpr;
+      s = Math.max(1, Math.floor(q * dpr + 1e-6));
+      if ((q * dpr) / s < 1.12) q = s / dpr;
+    } else if (this.fill) {
       // CSS pixels per scene pixel, whatever they are; drawn at the whole scale below it.
       const f = (availW: number, availH: number) => Math.max(1 / dpr, Math.min(availW / VIEW_W, availH / VIEW_H));
       const qStack = f(W - 2 * pad, H - 2 * pad - hudH - 2 * gap - minWinH);
@@ -297,7 +308,15 @@ export class PixelWorld {
     const cw = VIEW_W * q, ch = VIEW_H * q;
     const snap = (v: number) => Math.round(v * dpr) / dpr;
     let L: Layout;
-    if (!side) {
+    if (this.bare) {
+      const l = snap((W - cw) / 2), t = snap((H - ch) / 2), inset = small ? 6 : 10;
+      L = {
+        side, cols: false, scale: q,
+        hud: { l: Math.round(l + inset), t: Math.round(t + inset), w: Math.round(cw - 2 * inset), h: hudH },
+        court: { l, t, w: cw, h: ch },
+        win: { l: Math.round(l), t: Math.round(t + ch), w: Math.round(cw), h: 0 },
+      };
+    } else if (!side) {
       const winW = Math.round(Math.min(W - 2 * pad, Math.max(cw, Math.min(900, W - 2 * pad))));
       // The window takes what is left below the stage, up to seven rows.
       const spare = H - 2 * pad - hudH - 2 * gap - ch;
@@ -348,6 +367,7 @@ export class PixelWorld {
       screen.classList.toggle('side', side);
       screen.classList.toggle('stack', !side);
       screen.classList.toggle('small', small);
+      screen.classList.toggle('bare', this.bare);
       const v = (k: string, n: number) => screen.style.setProperty(k, `${Math.round(n * 100) / 100}px`);
       v('--court-l', L.court.l); v('--court-w', L.court.w); v('--court-top', L.court.t); v('--court-h', L.court.h);
       v('--hud-l', L.hud.l); v('--hud-t', L.hud.t); v('--hud-w', L.hud.w); v('--hud-h', L.hud.h);
@@ -382,6 +402,12 @@ export class PixelWorld {
 
   /** Screen point (canvas pixels) of a court point. */
   screenOf(x: number, y: number, h = 0) { return project(x, y, h); }
+
+  /** Client point (CSS px, like getBoundingClientRect) of a scene pixel, through the camera. */
+  clientOf(p: ScenePt) {
+    const r = this.canvas.getBoundingClientRect(), c = this.view0();
+    return { x: r.left + ((p.x - c.x) * c.z * r.width) / VIEW_W, y: r.top + ((p.y - c.y) * c.z * r.height) / VIEW_H, z: (c.z * r.width) / VIEW_W };
+  }
 
   /** Canvas pixel under a client point. */
   pickScreen(clientX: number, clientY: number) {

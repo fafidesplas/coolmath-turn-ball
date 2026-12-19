@@ -53,8 +53,9 @@ function raster(name: string): Promise<void> {
   });
 }
 
-export async function initIcons() {
-  await Promise.all([...new Set(NAMES)].map(raster));
+/** Rasterize the icons (and any other icons.ts names a page needs as pixel icons). */
+export async function initIcons(extra: string[] = []) {
+  await Promise.all([...new Set([...NAMES, ...extra])].map(raster));
 }
 
 export function icon(name: string, size = 24, cls = ''): string {

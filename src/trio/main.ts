@@ -11,6 +11,7 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800-italic.css';
 import '@fontsource/barlow-condensed/900-italic.css';
+import '@fontsource/jersey-10/400.css';
 import '../pixel/style.css';
 import './style.css';
 import { LineCurve3, Vector3, type Curve } from 'three';
@@ -18,11 +19,11 @@ import { sfx, unlockAudio } from '../audio';
 import { RIVALS, USER_TEAM } from '../data';
 import { ArcCurve, COURT_H, COURT_W, HOOP, w3 } from '../pixel/court';
 import { icon as vic } from '../icons';
-import { initIcons } from '../pixel/pxicons';
+import { icon as pic, initIcons } from '../pixel/pxicons';
 import { pxsfx } from '../pixel/pxsfx';
 import { loadAtlas, mix, releaseIndex, tagLen, type Kit } from '../pixel/sprites';
 import { ZONES } from '../rules';
-import { PixelWorld, project, type PixelLook, type ScenePt } from '../pixel/world';
+import { PixelWorld, VIEW_W, project, type PixelLook, type ScenePt } from '../pixel/world';
 
 // ---------------------------------------------------------------- tuning
 /**
@@ -32,6 +33,8 @@ import { PixelWorld, project, type PixelLook, type ScenePt } from '../pixel/worl
 const VERSUS = new URLSearchParams(location.search).has('defense');
 /** Balls in a game. */
 const POSSESSIONS = VERSUS ? 12 : 6;
+/** Only the court on screen: every choice is made on it (the panel beside it is the defense's, still in ?defense). */
+const BARE = !VERSUS;
 const TURNS = 8;
 const BEAT = 1.0;
 const STEP = 1 / 60;
@@ -493,7 +496,7 @@ function mountScreen() {
         ${VERSUS ? '' : `<span class="sb-cell sb-best"><span class="sb-lbl">BEST</span><b id="best">${best()}</b></span>`}
       </div>
       <span class="sb-combo" id="combo"></span>
-      <a class="th-back" href="../menu/" aria-label="Modes">${vic('back', 18)}</a>
+      <a class="th-back" href="../menu/" aria-label="Modes">${pic('back', 16)}</a>
     </div>
     <div class="tb-panel" id="win">
       <div class="tp-who" id="who"></div>
@@ -502,6 +505,7 @@ function mountScreen() {
     </div>
     <div class="banner" id="banner"></div>
     <div class="tb-pop" id="pop" role="menu" aria-label="Plays"></div>
+    <div class="tb-tip" id="tip" aria-live="polite"></div>
     <div class="tb-start show" id="start">
       <div class="ts-card">
         <span class="ts-kick">${USER_TEAM.name} vs ${FOE.name}</span>
@@ -509,15 +513,15 @@ function mountScreen() {
         <p class="ts-lead">${VERSUS ? `${POSSESSIONS / 2} balls each` : `${POSSESSIONS} balls to score all you can`}, turn by turn: the court waits for you. Choose on the court.</p>
         <ul>
           <li><span class="tchip demo mate open"><span class="tin"><i class="sg n">#11</i><i class="sg t">OPEN</i></span></span><span>Tap a <b>teammate</b> to pass to him.</span></li>
-          <li><span class="tchip demo rim shot"><span class="tin"><i class="sg n">${vic('hoop', 14)}</i><i class="sg t">3PT 38%</i></span></span><span>Tap the <b>rim</b> to shoot.</span></li>
-          <li><span class="tspot demo hi"><span class="tin"><i class="sg">${vic('dribble', 12)}72%</i></span></span><span>Tap a <b>spot on the floor</b> to drive there.</span></li>
-          <li><span class="tchip demo self ball"><span class="tin"><i class="sg n">${vic('ball', 14)}#3</i></span></span><span>Tap the <b>ball handler</b> to fake or hold.</span></li>
+          <li><span class="tchip demo rim shot"><span class="tin"><i class="sg n">${pic('hoop', 16)}</i><i class="sg t">3PT 38%</i></span></span><span>Tap the <b>rim</b> to shoot.</span></li>
+          <li><span class="tspot demo hi"><span class="tin"><i class="sg">${pic('dribble', 16)}72%</i></span></span><span>Tap a <b>spot on the floor</b> to drive there.</span></li>
+          <li><span class="tchip demo self ball"><span class="tin"><i class="sg n">${pic('ball', 16)}#3</i></span></span><span>Tap the <b>ball handler</b> to fake or hold.</span></li>
           <li><span class="tchip demo mate gold"><span class="tin"><i class="sg n">#55</i><i class="sg t">ALLEY-OOP</i></span></span><span>Passes in a row build a <b>combo</b>: a dunk scores 2 &times; combo.</span></li>
           <li><span class="tp-sp">&#9733; Special</span><span>Each player has his own moves.</span></li>
-          ${VERSUS ? `<li><span class="tchip demo idea bad"><span class="tin"><i class="sg n">${vic('dribble', 14)}DRIVE</i><i class="sg t">60%</i></span></span><span>On <b>defense</b>, read their ball handler: stop the move he is thinking of.</span></li>` : ''}
+          ${VERSUS ? `<li><span class="tchip demo idea bad"><span class="tin"><i class="sg n">${pic('dribble', 16)}DRIVE</i><i class="sg t">60%</i></span></span><span>On <b>defense</b>, read their ball handler: stop the move he is thinking of.</span></li>` : ''}
         </ul>
         <p id="res"></p>
-        <button class="tp-go big" id="go">${vic('play', 18)} Play</button>
+        <button class="tp-go big" id="go">${pic('play', 16)} Play</button>
       </div>
     </div>
   </div>`;
@@ -527,8 +531,12 @@ function mountScreen() {
     ...DLOOKS.map((l, i) => ({ ...l, kit: AWAY_KIT, marker: 'away' as const, num: [4, 8, 33][i] })),
   ];
   world = new PixelWorld($('stage'), looks);
-  // The court fills the room it has (phones, 1x screens), even if the pixels are then a little uneven.
+  // The court fills the room it has (phones, 1x screens), even if the pixels are then a little uneven; in the attack
+  // it is all there is on screen.
   world.fill = true;
+  world.bare = BARE;
+  // The interface's own pixel (--u): its outlines, its face and its icons grow with the court.
+  world.onLayout = (L) => root.style.setProperty('--u', `${L.court.w >= 1000 ? 3 : L.court.w >= 560 ? 2 : 1.5}px`);
   world.resize();
   // The pixel edition's camera (soft: one gentle zoom; while you choose it shows every target).
   world.camMode = 'soft';
@@ -783,7 +791,7 @@ function selfTarget(s: Sim): Target {
   const h = s.holder, opts: Opt[] = [];
   opts.push({ name: 'Fake drive', ic: 't_hesi', chance: null, gain: 'MORE ROOM', line: 'Your man backs off: an easier shot next turn.', act: { k: 'hold', how: 'fake' } });
   opts.push({ name: 'Hold the ball', ic: 'wait', chance: null, gain: 'WAIT', line: 'Keep your dribble one beat while the other two move.', act: { k: 'hold', how: 'motion' } });
-  return { t: 'self', head: '', tone: 'ball', title: `${N(h)} <small>with the ball</small>`, opts, why: '', hint: 'To drive, tap a spot on the floor: its number is the chance he gets there.' };
+  return { t: 'self', head: '', tone: 'ball', title: `${N(h)} <small>with the ball</small>`, opts, why: '', hint: 'To drive, tap a spot on the floor: its % is the chance he gets there.' };
 }
 const chanceTone = (c: number): Tone => (c >= 0.6 ? 'hi' : c >= 0.35 ? 'mid' : 'lo');
 /** A drive to a floor spot: its chance, and the shot he has once there (a look-ahead of the drive). */
@@ -1000,16 +1008,16 @@ function chipPos(t: Tgt) {
   if (t === 'rim') return w3(H.x, H.y, 4.4);
   if (isSpot(t)) { const z = spotOf(t); return w3(z.x, z.y, 0); }
   const p = sim.off[t === 'self' ? sim.holder : t];
-  return w3(p.x, p.y, 2.75);
+  return w3(p.x, p.y, 2.5);
 }
 /** A tag's look: the same in the panel's legend as over the court. */
 const chipCls = (T: Target) => (isSpot(T.t) ? `tspot ${T.tone}` : `tchip ${T.t === 'rim' ? 'rim' : T.t === 'self' ? 'self' : 'mate'} ${T.tone}`);
 /** A tag in two parts, like a broadcast graphic: who (or what) in the tone's color, then what you get. */
 function chipHTML(T: Target) {
   const tin = (h: string) => `<span class="tin">${h}</span>`;
-  if (isSpot(T.t)) return tin(`<i class="sg">${vic('dribble', 12)}${T.head}</i>`);
-  if (T.t === 'self') return tin(`<i class="sg n">${vic('ball', 14)}${N(sim.holder)}</i>`);
-  if (T.t === 'rim') return tin(`<i class="sg n">${vic(T.tone === 'gold' ? 't_dunk' : 'hoop', 14)}</i><i class="sg t">${T.head}</i>`);
+  if (isSpot(T.t)) return tin(`<i class="sg">${pic('dribble', 16)}<span class="pc">${T.head}</span></i>`);
+  if (T.t === 'self') return tin(`<i class="sg n">${pic('ball', 16)}${N(sim.holder)}</i>`);
+  if (T.t === 'rim') return tin(`<i class="sg n">${pic(T.tone === 'gold' ? 't_dunk' : 'hoop', 16)}</i><i class="sg t">${T.head}</i>`);
   return tin(`<i class="sg n">${N(T.t)}</i><i class="sg t">${T.tone === 'sp' ? '&#9733; ' : ''}${T.head}</i>`);
 }
 /** Defense: one of his ideas as a tag (red; mint, COVERED, once the read shown stops it). */
@@ -1018,7 +1026,7 @@ function ideaChip(I: Idea, R: ReadOpt | null) {
   const ic = I.kind === 'drive' ? 'dribble' : I.kind === 'pass' ? 'pass' : I.act.k === 'dunk' ? 't_dunk' : 'hoop';
   return {
     cls: `tchip idea ${cover ? 'stop' : 'bad'}${defI.length > 1 && I === defI[0] ? ' likely' : ''}`,
-    html: `<span class="tin"><i class="sg n">${vic(cover ? 'check' : ic, 14)}${I.word}</i><i class="sg t">${cover ? 'COVERED' : `${pct(I.p)}%`}</i></span>`,
+    html: `<span class="tin"><i class="sg n">${pic(cover ? 'check' : ic, 16)}${I.word}</i><i class="sg t">${cover ? 'COVERED' : `${pct(I.p)}%`}</i></span>`,
   };
 }
 /** A warning over a rival defender: what he will do next turn (the trap is announced a turn ahead). */
@@ -1032,9 +1040,11 @@ function placeChips() {
   if (sim.trapNext !== null) {
     const el = document.createElement('span');
     el.className = 'tchip intent bad';
-    el.innerHTML = `<span class="tin"><i class="sg n">${vic('warn', 14)}</i><i class="sg t">TRAP NEXT</i></span>`;
-    const p = sim.def[sim.trapNext];
-    world.pin(el, w3(p.x, p.y, 2.75));
+    el.innerHTML = `<span class="tin"><i class="sg n">${pic('warn', 16)}</i><i class="sg t">TRAP NEXT</i></span>`;
+    const d = sim.trapNext;
+    const p = sim.def[d];
+    world.pin(el, w3(p.x, p.y, 2.5));
+    owner.set(el, () => sim.def[d]);
     marks.push(el);
   }
   // The floor spots first: the tags over the players sit above them.
@@ -1048,6 +1058,8 @@ function placeChips() {
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverOn(T.t); });
     el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverOn(null); });
     world.pin(el, chipPos(T.t));
+    const t = T.t;
+    if (t === 'self' || typeof t === 'number') owner.set(el, () => sim.off[t === 'self' ? sim.holder : t]);
     chips.set(T.t, el);
   }
 }
@@ -1057,7 +1069,8 @@ function placeDefChips() {
     const el = document.createElement('span');
     el.className = 'tchip note open';
     el.innerHTML = `<span class="tin"><i class="sg n">${DN(d)}</i><i class="sg t">${word}</i></span>`;
-    world.pin(el, w3(sim.def[d].x, sim.def[d].y, 2.75));
+    world.pin(el, w3(sim.def[d].x, sim.def[d].y, 2.5));
+    owner.set(el, () => sim.def[d]);
     marks.push(el);
   };
   for (const I of defI) {
@@ -1078,25 +1091,72 @@ function placeDefChips() {
   const hp = helperOf(sim);
   if (hp !== undefined) note(hp, 'HELPS');
 }
-/** Tags that would overlap stack upward (the floor spots never move): checked every frame, the camera moves them. */
+/**
+ * The tags never cover each other, nor the scorebug: each one, most important first (the ball handler, his
+ * teammates, the rim, the warnings, then the floor spots), takes the nearest free place to its own. Over a player a
+ * tag goes up first, then aside, then down a little; a floor spot only shifts a little around its mark. A tag keeps
+ * its place while it is still free and about as near, so nothing jitters as the camera moves. Every frame.
+ */
+const nudge = new WeakMap<HTMLElement, { x: number; y: number }>();
+let stepsFor = 0;
+let TAG_STEPS: { x: number; y: number; c: number }[] = [];
+let SPOT_STEPS: { x: number; y: number; c: number }[] = [];
+function makeSteps(u: number) {
+  if (stepsFor === u) return;
+  stepsFor = u;
+  const d = 3 * u, out = (xs: number[], ys: number[], c: (x: number, y: number) => number) => xs.flatMap((x) => ys.map((y) => ({ x: x * d, y: y * d, c: c(x * d, y * d) }))).sort((a, b) => a.c - b.c);
+  const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  TAG_STEPS = out(span(-12, 12), span(-16, 6), (x, y) => Math.abs(x) * 1.1 + (y < 0 ? -y : 2.5 * y));
+  SPOT_STEPS = out(span(-8, 8), span(-5, 5), (x, y) => Math.abs(x) + Math.abs(y) * 1.3);
+}
+/** Whose tag it is: the player it hangs over (its feet on the court), for a tag that has to go under him. */
+const owner = new WeakMap<HTMLElement, () => P>();
+type Cand = { x: number; y: number; c: number; under?: boolean };
 function declutter() {
-  const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-  const els = [...[...chips].filter(([t]) => !isSpot(t)).map(([, el]) => el), ...marks];
-  const floor = [...chips].filter(([t]) => isSpot(t)).map(([, el]) => box(el));
-  for (const el of els) el.style.marginTop = '0px';
-  const R = els.map(box);
-  const done: typeof R = [];
-  els.forEach((el, k) => {
-    const q = { ...R[k] };
-    // The ball handler's tag only gets out of the way of the floor spots; the others, of every tag before them.
-    const avoid = k === 0 ? floor : [...done, ...floor];
-    for (let n = 0, moved = true; moved && n < 6; n++) {
-      moved = false;
-      for (const p of avoid) if (q.r > p.l + 2 && q.l < p.r - 2 && q.b > p.t + 1 && q.t < p.b - 1) { const dy = q.b - p.t + 3; q.t -= dy; q.b -= dy; moved = true; }
+  const u = uPx();
+  makeSteps(u);
+  const K = world.canvas.getBoundingClientRect();
+  const order = (t: Tgt) => (t === 'self' ? 0 : typeof t === 'number' ? 1 : t === 'rim' ? 2 : 4);
+  const items = [
+    ...[...chips].sort((a, b) => order(a[0]) - order(b[0])).map(([t, el]) => ({ el, spot: isSpot(t), rank: order(t) })),
+    ...marks.map((el) => ({ el, spot: false, rank: 3 })),
+  ].sort((a, b) => a.rank - b.rank);
+  const placed: Box[] = hudBoxes();
+  // A floor spot also keeps off the players' feet and bodies (a tag over a player's head is his own).
+  const bodies = bodyBoxes();
+  const pad = 2;
+  const hit = (q: Box, o: Box) => q.r > o.l - pad && q.l < o.r + pad && q.b > o.t - pad && q.t < o.b + pad;
+  let spot = false;
+  const hits = (q: Box) => placed.some((o) => hit(q, o)) || (spot && bodies.some((o) => hit(q, o)));
+  const inside = (q: Box) => q.l >= K.left + 2 && q.r <= K.right - 2 && q.t >= K.top + 2 && q.b <= K.bottom - 2;
+  for (const it of items) {
+    const n = nudge.get(it.el) ?? { x: 0, y: 0 };
+    const r = boxOf(it.el.querySelector('.tin') ?? it.el);
+    const base = { l: r.l - n.x, t: r.t - n.y, r: r.r - n.x, b: r.b - n.y };
+    const at = (o: { x: number; y: number }): Box => ({ l: base.l + o.x, t: base.t + o.y, r: base.r + o.x, b: base.b + o.y });
+    const free = (o: { x: number; y: number }) => { const q = at(o); return inside(q) && !hits(q); };
+    spot = it.spot;
+    const steps: Cand[] = it.spot ? SPOT_STEPS : TAG_STEPS;
+    // A tag with no room over its player (the scorebug, the court's top edge) goes under his feet, pointing up.
+    const who = owner.get(it.el)?.();
+    let under: Cand[] = [];
+    if (who && !it.spot) {
+      const f = world.clientOf(project(who.x, who.y));
+      const y = Math.round(f.y + 3 * f.z + 4 * u - base.t);
+      under = [0, -1, 1, -2, 2, -3, 3].map((k) => ({ x: k * 3 * u, y, c: 20 * u + Math.abs(k) * 3.3 * u, under: true }));
     }
-    if (q.t !== R[k].t) el.style.marginTop = `${Math.round(q.t - R[k].t)}px`;
-    done.push(q);
-  });
+    const was = (it.el.classList.contains('under') ? under : steps).find((o) => o.x === n.x && (o.under || o.y === n.y));
+    let best = [steps.find(free), under.find(free)].filter((o): o is Cand => !!o).sort((a, b) => a.c - b.c)[0];
+    if (was && best && was !== best && was.c <= best.c + 9 * u && free(was)) best = was;
+    if (!best) {
+      // Nowhere free: the least covered place inside the court.
+      const score = (o: Cand) => { const q = at(o); return placed.reduce((a, p) => a + overlap(q, p), 0) + (inside(q) ? 0 : 1e6) + o.c; };
+      best = steps.reduce((a, o) => (score(o) < score(a) ? o : a), steps[0]);
+    }
+    if (best.x !== n.x || best.y !== n.y) { it.el.style.translate = best.x || best.y ? `${best.x}px ${best.y}px` : ''; nudge.set(it.el, { x: best.x, y: best.y }); }
+    it.el.classList.toggle('under', !!best.under);
+    placed.push(at(best));
+  }
 }
 
 // The panel: who has the ball, then what the selected target offers.
@@ -1117,9 +1177,27 @@ function readHTML(R: ReadOpt, k: number) {
 function renderPanel() {
   panel();
   renderPop();
+  renderTip();
+}
+/**
+ * One line at the foot of the court, only when it helps: how to play (the first turns), the trap on the ball, and
+ * while a play runs that a tap speeds it up.
+ */
+function renderTip() {
+  const el = $('tip');
+  let html = '', cls = '';
+  if (live && busy && !duel && !flip()) { html = `${pic('next', 16)}<span>Tap to speed up</span>`; cls = 'run'; }
+  else if (live && !busy && !flip()) {
+    if (sim.trap) { html = `${pic('warn', 16)}<span>Trap! ${sim.trap.turns <= 1 ? 'Pass now or lose the ball' : 'Two on the ball: pass it out'}</span>`; cls = 'bad'; }
+    else if (sel === null && poss === 1 && turns >= TURNS - 1) html = '<span>Tap a <b>teammate</b>, the <b>rim</b> or a <b>spot</b> on the floor</span>';
+  }
+  if (el.dataset.k === cls + html) return;
+  el.dataset.k = cls + html;
+  el.innerHTML = html;
+  el.className = `tb-tip ${cls}${html ? ' show' : ''}`;
 }
 function panel() {
-  if (!sim || !root) return;
+  if (!sim || !root || BARE) return;
   const h = sim.holder;
   const go = $('pgo') as HTMLButtonElement, bk = $('pback') as HTMLButtonElement;
   if (!live && !busy) {
@@ -1185,25 +1263,38 @@ function panel() {
 }
 
 /**
- * The selected target's plays, also in a small window on the court beside its tag: the same choice without looking
- * away from the court (the panel keeps the details). Mouse: hovering a play shows it, a click plays it. Touch: the
- * first tap shows it, the second plays it.
+ * The selected target's plays, in a window on the court by its tag (the only place the plays are shown): each with
+ * its odds and what it gets you, what the one shown does, and a Play button. Mouse: hovering a play shows it on the
+ * court, a click plays it. Touch: the first tap shows it, the second (or Play) plays it.
  */
 let popKey = '';
-const coarse = matchMedia('(pointer: coarse)');
 function renderPop() {
   const el = $('pop');
   const T = live && !busy && !flip() && !duel && sel !== null ? tOf(sel) : null;
   if (!T) { el.classList.remove('show'); popKey = ''; return; }
-  const rows = T.opts.map((o, k) => `<button class="pp-opt${k === opt ? ' cur' : ''}${o.gold ? ' gold' : ''}" data-o="${k}" role="menuitem"><span class="to-ic">${vic(o.ic, 18)}</span><b>${o.name}${o.sp !== undefined ? ' <i class="pp-sp">&#9733;</i>' : ''}</b><span class="pp-odds">${chanceChip(o)}<i class="gain">${o.gain}</i></span></button>`).join('');
-  const html = `<p class="pp-head">${T.title}</p>${rows || `<p class="pp-why">${T.why || 'Nothing to do here.'}</p>`}${rows ? `<p class="pp-go">${vic('play', 12)}<span>${coarse.matches ? 'Tap again to play' : 'Click to play'}</span></p>` : ''}`;
+  const o = T.opts[opt];
+  const rows = T.opts.map((x, k) => `<button class="pp-opt${k === opt ? ' cur' : ''}${x.gold ? ' gold' : ''}" data-o="${k}" role="menuitem"><span class="pp-ic">${pic(x.ic, 16)}</span><b class="pp-name">${x.name}${x.sp !== undefined ? ' <i class="pp-sp">&#9733;</i>' : ''}</b><span class="pp-odds">${chanceChip(x)}<i class="gain">${x.gain}</i></span></button>`).join('');
+  const html = `<p class="pp-head">${T.title}</p>${rows ? `<div class="pp-rows">${rows}</div>` : `<p class="pp-why">${T.why || 'Nothing to do here.'}</p>`}${o ? `<p class="pp-line">${o.line}</p>` : ''}${T.hint ? `<p class="pp-hint">${T.hint}</p>` : ''}${o ? `<button class="pp-play">${pic('play', 16)}<span>Play</span></button>` : ''}`;
   if (html !== popKey) { el.innerHTML = html; popKey = html; }
   el.className = `tb-pop show ${T.tone}`;
   placePop();
 }
+type Box = { l: number; t: number; r: number; b: number };
+const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+/** What sits over the court for good: the scorebug, the combo and the way back. */
+const hudBoxes = (): Box[] => (BARE ? [...root.querySelectorAll('.tsb, .sb-combo:not(:empty), .th-back')].map(boxOf) : []);
+/** The six players on screen (their sprite, feet to head). */
+const bodyBoxes = (): Box[] => ents.map((e) => {
+  const f = world.clientOf(project(e.x, e.y)), w = 9 * f.z, h = 30 * f.z;
+  return { l: f.x - w, r: f.x + w, t: f.y - h, b: f.y + 2 * f.z };
+});
+/** The interface's pixel in CSS px. */
+const uPx = () => parseFloat(root.style.getPropertyValue('--u')) || 2;
 /**
- * The window sits beside the selected tag, on the side away from the ball handler (toward the open court for his own
- * tag), else above it, inside the court; it follows the tag as the camera moves (called every frame).
+ * The window goes where it covers the least: of the selected player (or spot, or rim) above all, then of the
+ * scorebug, then of the other tags; beside the tag first, then above or below it, inside the court. It follows the
+ * tag as the camera moves (called every frame). On a narrow court it docks along the edge away from the tag.
  */
 function placePop() {
   const el = $('pop');
@@ -1211,49 +1302,63 @@ function placePop() {
   const chip = chips.get(sel);
   if (!chip) return;
   const R = root.getBoundingClientRect(), K = world.canvas.getBoundingClientRect();
-  const c = (chip.querySelector('.tin') ?? chip).getBoundingClientRect();
-  const m = 6, gap = 12;
-  const cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
-  // Phones: the court is too narrow for a window beside a tag; it docks along the court's edge away from the tag.
-  const dock = root.classList.contains('small');
+  const c = boxOf(chip.querySelector('.tin') ?? chip);
+  const m = 6, gap = 3 * uPx() + 4;
+  const cx = (c.l + c.r) / 2, cy = (c.t + c.b) / 2;
+  const hudB = hudBoxes();
+  const dock = K.width < 400;
   const dw = `${Math.round(K.width - 2 * m)}px`;
   if (el.style.width !== (dock ? dw : '')) el.style.width = dock ? dw : '';
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const put = (x: number, y: number, side: string) => {
+    el.style.transform = `translate(${Math.round(x - R.left)}px, ${Math.round(y - R.top)}px)`;
+    el.dataset.side = side;
+    el.style.setProperty('--ay', `${Math.round(Math.min(h - 12, Math.max(12, cy - y)))}px`);
+    el.style.setProperty('--ax', `${Math.round(Math.min(w - 12, Math.max(12, cx - x)))}px`);
+  };
   if (dock) {
-    const h = el.offsetHeight, top = cy > (K.top + K.bottom) / 2;
-    el.style.transform = `translate(${Math.round(K.left + m - R.left)}px, ${Math.round((top ? K.top + m : K.bottom - m - h) - R.top)}px)`;
-    el.dataset.side = 'd';
+    const top = Math.max(K.top + m, ...hudB.map((b) => b.b + m));
+    put(K.left + m, cy > (top + K.bottom) / 2 ? top : K.bottom - m - h, 'd');
     return;
   }
-  const w = el.offsetWidth, h = el.offsetHeight;
-  const me = chips.get('self')?.getBoundingClientRect();
-  const rightFirst = sel === 'self' || !me ? cx < (K.left + K.right) / 2 : (me.left + me.right) / 2 < cx;
+  // The selected thing itself: the tag and the player under it (or the floor spot, or the rim under its tag).
+  const k = K.width / VIEW_W;
+  const own: Box = isSpot(sel) ? c : { l: Math.min(c.l, cx - 10 * k), r: Math.max(c.r, cx + 10 * k), t: c.t, b: c.b + (sel === 'rim' ? 16 : 34) * k };
+  // The other tags (the floor spots count four times over when the ball handler is chosen: they are his drives).
+  const others = [...chips].filter(([t]) => t !== sel).map(([t, e]) => ({ ...boxOf(e.querySelector('.tin') ?? e), w: sel === 'self' && isSpot(t) ? 4 : 1 }));
+  const bodies = bodyBoxes();
   const inY = (y: number) => Math.min(Math.max(y, K.top + m), K.bottom - m - h);
   const inX = (x: number) => Math.min(Math.max(x, K.left + m), K.right - m - w);
   type Q = { x: number; y: number; side: string };
   const cands: Q[] = [];
+  const me = chips.get('self');
+  const mx = me ? (boxOf(me).l + boxOf(me).r) / 2 : cx;
+  const rightFirst = sel === 'self' || !me ? cx < (K.left + K.right) / 2 : mx < cx;
   for (const side of rightFirst ? ['r', 'l'] : ['l', 'r']) {
-    const x = side === 'r' ? c.right + gap : c.left - gap - w;
-    for (const y of [cy - h / 2, c.top - h + 16, c.bottom - 16]) cands.push({ x, y: inY(y), side });
+    const x = side === 'r' ? own.r + gap : own.l - gap - w;
+    for (const y of [cy - h / 2, c.t - h * 0.25, own.b - h * 0.75]) cands.push({ x, y: inY(y), side });
   }
-  for (const x of [cx - w / 2, c.left - w + 28, c.right - 28]) cands.push({ x: inX(x), y: c.top - gap - h, side: 'b' });
-  // The other tags stay tappable: the place that covers the least of them (and stays on the court) wins.
-  const others = [...chips].filter(([t]) => t !== sel).map(([, e]) => (e.querySelector('.tin') ?? e).getBoundingClientRect());
-  const cover = (q: Q) => others.reduce((a, o) => a + Math.max(0, Math.min(q.x + w, o.right) - Math.max(q.x, o.left)) * Math.max(0, Math.min(q.y + h, o.bottom) - Math.max(q.y, o.top)), 0);
+  for (const x of [cx - w / 2, c.l - w + 32, c.r - 32]) cands.push({ x: inX(x), y: c.t - gap - h, side: 'b' });
+  for (const x of [cx - w / 2, c.l - w + 32, c.r - 32]) cands.push({ x: inX(x), y: own.b + gap, side: 't' });
   const fits = (q: Q) => q.x >= K.left + m && q.x + w <= K.right - m && q.y >= K.top + m && q.y + h <= K.bottom - m;
-  let q = cands.map((x, k) => ({ x, v: cover(x) + (fits(x) ? 0 : 1e7) + k * 40 })).sort((a, b) => a.v - b.v)[0].x;
+  const cost = (q: Q, k2: number) => {
+    const b = { l: q.x, t: q.y, r: q.x + w, b: q.y + h };
+    return 8 * overlap(b, own) + 3 * hudB.reduce((a, o) => a + overlap(b, o), 0) + others.reduce((a, o) => a + o.w * overlap(b, o), 0) + 2 * bodies.reduce((a, o) => a + overlap(b, o), 0) + (fits(q) ? 0 : 1e7) + k2 * 60;
+  };
+  let q = cands.map((x, k2) => ({ x, v: cost(x, k2) })).sort((a, b) => a.v - b.v)[0].x;
   // No room on the court: kept on the screen.
   if (!fits(q)) q = { ...q, x: Math.min(Math.max(q.x, R.left + m), R.right - m - w), y: Math.min(Math.max(q.y, R.top + m), R.bottom - m - h) };
-  el.style.transform = `translate(${Math.round(q.x - R.left)}px, ${Math.round(q.y - R.top)}px)`;
-  el.dataset.side = q.side;
-  el.style.setProperty('--ay', `${Math.round(Math.min(h - 12, Math.max(12, cy - q.y)))}px`);
-  el.style.setProperty('--ax', `${Math.round(Math.min(w - 12, Math.max(12, cx - q.x)))}px`);
+  put(q.x, q.y, q.side);
 }
 function bindPop() {
   const el = $('pop');
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); });
   el.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('.pp-opt');
-    if (b && live && !busy && !flip()) pickOpt(+b.dataset.o!);
+    if (!live || busy || flip()) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.pp-play')) { run(sel !== null ? tOf(sel)?.opts[opt] : undefined); return; }
+    const b = t.closest<HTMLElement>('.pp-opt');
+    if (b) pickOpt(+b.dataset.o!);
   });
   el.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || !live || busy || flip()) return;
@@ -2174,7 +2279,7 @@ function hud() {
   mv.setAttribute('aria-label', `${turns} turns left`);
   // The combo: passes in a row (a dunk scores 2 x combo).
   const c = $('combo');
-  c.innerHTML = combo >= 1 ? `${vic('fire', 16)}<span>COMBO</span> x${combo}` : '';
+  c.innerHTML = combo >= 1 ? `${pic('fire', 16)}<span>COMBO</span> x${combo}` : '';
   c.classList.toggle('hot', combo >= 3);
   c.classList.toggle('foe', flip());
 }
@@ -2315,7 +2420,8 @@ async function game() {
 };
 
 app.innerHTML = '<div class="screen boot"><p>LOADING...</p></div>';
-Promise.all([loadAtlas(), initIcons(), document.fonts?.load('16px "Press Start 2P"').catch(() => null), document.fonts?.load('italic 800 16px "Barlow Condensed"').catch(() => null)]).then(() => {
+const PLAY_ICONS = ['t_lob', 't_nolook', 't_cross', 't_pnr', 't_backdoor', 't_dunk', 't_layup', 't_three', 't_stepback', 't_hesi', 't_charge', 't_contest'];
+Promise.all([loadAtlas(), initIcons(PLAY_ICONS), document.fonts?.load('20px "Jersey 10"').catch(() => null), document.fonts?.load('16px "Press Start 2P"').catch(() => null), document.fonts?.load('italic 800 16px "Barlow Condensed"').catch(() => null)]).then(() => {
   mountScreen();
   bindWindow();
   bindPop();
