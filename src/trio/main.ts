@@ -16,7 +16,7 @@ import './style.css';
 import { LineCurve3, Vector3, type Curve } from 'three';
 import { sfx, unlockAudio } from '../audio';
 import { RIVALS, USER_TEAM } from '../data';
-import { ArcCurve, HOOP, w3 } from '../pixel/court';
+import { ArcCurve, COURT_H, COURT_W, HOOP, w3 } from '../pixel/court';
 import { icon as vic } from '../icons';
 import { initIcons } from '../pixel/pxicons';
 import { pxsfx } from '../pixel/pxsfx';
@@ -501,6 +501,7 @@ function mountScreen() {
       <div class="tp-foot"><button class="tp-back" id="pback" aria-label="Back">${vic('back', 18)}</button><button class="tp-go" id="pgo" disabled>Pick a play</button></div>
     </div>
     <div class="banner" id="banner"></div>
+    <div class="tb-pop" id="pop" role="menu" aria-label="Plays"></div>
     <div class="tb-start show" id="start">
       <div class="ts-card">
         <span class="ts-kick">${USER_TEAM.name} vs ${FOE.name}</span>
@@ -526,6 +527,9 @@ function mountScreen() {
     ...DLOOKS.map((l, i) => ({ ...l, kit: AWAY_KIT, marker: 'away' as const, num: [4, 8, 33][i] })),
   ];
   world = new PixelWorld($('stage'), looks);
+  // The court fills the room it has (phones, 1x screens), even if the pixels are then a little uneven.
+  world.fill = true;
+  world.resize();
   // The pixel edition's camera (soft: one gentle zoom; while you choose it shows every target).
   world.camMode = 'soft';
   world.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -683,6 +687,8 @@ function sync(dt: number, real = dt) {
       x: e.x, y: e.y, face: e.face, moving, fast: speed > 5.2 || e.fast, run: speed > 3, daze: def && (dazed[i] > 0 || (deciding && sim.frozen[i] > sim.t)),
       carry: e === carrier, defending: def, deciding, act: e.act ? { tag: e.act.tag, t: e.act.t, ms: e.act.ms } : null,
       open: !!now && !def && !flip() && i !== now.holder && o !== 'covered', showNum: false, style: e.style,
+      // With the ball close to the rim he waits with his back to his man (the pack's post idle).
+      post: deciding && e === carrier && !def && !e.act && dist(e, H) < 3.2,
     }, dt);
   });
   world.setHandler(carrier && carrier === att(sim.holder) && !flight ? w3(carrier.x, carrier.y) : null);
@@ -690,7 +696,7 @@ function sync(dt: number, real = dt) {
   world.setTethers(deciding ? TEAM.map((j) => ({ ax: dfn(j).x, ay: dfn(j).y, bx: att(j).x, by: att(j).y, strong: j === sim.holder, mine: flip() })) : null);
   world.render(real);
   // The tags over the court follow the camera: keep them apart.
-  if (deciding && chips.size) declutter();
+  if (deciding && chips.size) { declutter(); placePop(); }
 }
 
 // ---------------------------------------------------------------- camera (as in the pixel edition)
@@ -1094,8 +1100,9 @@ function declutter() {
 }
 
 // The panel: who has the ball, then what the selected target offers.
+const chanceChip = (o: Opt) => (o.chance === null ? '<em class="ch sure">SURE</em>' : `<em class="ch ${o.chance >= 0.6 ? 'hi' : o.chance >= 0.35 ? 'mid' : 'lo'}">${pct(o.chance)}%</em>`);
 function optHTML(o: Opt, k: number, cur = opt) {
-  const ch = o.chance === null ? '<em class="ch sure">SURE</em>' : `<em class="ch ${o.chance >= 0.6 ? 'hi' : o.chance >= 0.35 ? 'mid' : 'lo'}">${pct(o.chance)}%</em>`;
+  const ch = chanceChip(o);
   const sp = o.sp !== undefined ? ` <i class="tp-sp">&#9733; ${flip() ? DN(o.sp) : N(o.sp)}</i>` : '';
   return `<button class="tp-opt ${k === cur ? 'cur' : ''} ${o.gold ? 'gold' : ''}" data-o="${k}"><span class="to-ic">${vic(o.ic, 22)}</span><span class="to-main"><b>${o.name}${sp}</b><small>${o.line}</small></span><span class="to-odds">${ch}<i class="gain">${o.gain}</i></span></button>`;
 }
@@ -1108,6 +1115,10 @@ function readHTML(R: ReadOpt, k: number) {
   return `<button class="tp-opt ${k === opt ? 'cur' : ''}${none ? ' none' : ''}" data-o="${k}"${R.ok ? '' : ' disabled'}><span class="to-ic">${vic(R.ic, 22)}</span><span class="to-main"><b>${R.name}${sp}</b><small>${R.line}</small></span><span class="to-odds">${ch}<i class="gain">${gain}</i></span></button>`;
 }
 function renderPanel() {
+  panel();
+  renderPop();
+}
+function panel() {
   if (!sim || !root) return;
   const h = sim.holder;
   const go = $('pgo') as HTMLButtonElement, bk = $('pback') as HTMLButtonElement;
@@ -1173,6 +1184,85 @@ function renderPanel() {
   go.innerHTML = o ? `${vic('play', 16)}<span>${o.name}</span>` : 'No play';
 }
 
+/**
+ * The selected target's plays, also in a small window on the court beside its tag: the same choice without looking
+ * away from the court (the panel keeps the details). Mouse: hovering a play shows it, a click plays it. Touch: the
+ * first tap shows it, the second plays it.
+ */
+let popKey = '';
+const coarse = matchMedia('(pointer: coarse)');
+function renderPop() {
+  const el = $('pop');
+  const T = live && !busy && !flip() && !duel && sel !== null ? tOf(sel) : null;
+  if (!T) { el.classList.remove('show'); popKey = ''; return; }
+  const rows = T.opts.map((o, k) => `<button class="pp-opt${k === opt ? ' cur' : ''}${o.gold ? ' gold' : ''}" data-o="${k}" role="menuitem"><span class="to-ic">${vic(o.ic, 18)}</span><b>${o.name}${o.sp !== undefined ? ' <i class="pp-sp">&#9733;</i>' : ''}</b><span class="pp-odds">${chanceChip(o)}<i class="gain">${o.gain}</i></span></button>`).join('');
+  const html = `<p class="pp-head">${T.title}</p>${rows || `<p class="pp-why">${T.why || 'Nothing to do here.'}</p>`}${rows ? `<p class="pp-go">${vic('play', 12)}<span>${coarse.matches ? 'Tap again to play' : 'Click to play'}</span></p>` : ''}`;
+  if (html !== popKey) { el.innerHTML = html; popKey = html; }
+  el.className = `tb-pop show ${T.tone}`;
+  placePop();
+}
+/**
+ * The window sits beside the selected tag, on the side away from the ball handler (toward the open court for his own
+ * tag), else above it, inside the court; it follows the tag as the camera moves (called every frame).
+ */
+function placePop() {
+  const el = $('pop');
+  if (!el.classList.contains('show') || sel === null) return;
+  const chip = chips.get(sel);
+  if (!chip) return;
+  const R = root.getBoundingClientRect(), K = world.canvas.getBoundingClientRect();
+  const c = (chip.querySelector('.tin') ?? chip).getBoundingClientRect();
+  const m = 6, gap = 12;
+  const cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+  // Phones: the court is too narrow for a window beside a tag; it docks along the court's edge away from the tag.
+  const dock = root.classList.contains('small');
+  const dw = `${Math.round(K.width - 2 * m)}px`;
+  if (el.style.width !== (dock ? dw : '')) el.style.width = dock ? dw : '';
+  if (dock) {
+    const h = el.offsetHeight, top = cy > (K.top + K.bottom) / 2;
+    el.style.transform = `translate(${Math.round(K.left + m - R.left)}px, ${Math.round((top ? K.top + m : K.bottom - m - h) - R.top)}px)`;
+    el.dataset.side = 'd';
+    return;
+  }
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const me = chips.get('self')?.getBoundingClientRect();
+  const rightFirst = sel === 'self' || !me ? cx < (K.left + K.right) / 2 : (me.left + me.right) / 2 < cx;
+  const inY = (y: number) => Math.min(Math.max(y, K.top + m), K.bottom - m - h);
+  const inX = (x: number) => Math.min(Math.max(x, K.left + m), K.right - m - w);
+  type Q = { x: number; y: number; side: string };
+  const cands: Q[] = [];
+  for (const side of rightFirst ? ['r', 'l'] : ['l', 'r']) {
+    const x = side === 'r' ? c.right + gap : c.left - gap - w;
+    for (const y of [cy - h / 2, c.top - h + 16, c.bottom - 16]) cands.push({ x, y: inY(y), side });
+  }
+  for (const x of [cx - w / 2, c.left - w + 28, c.right - 28]) cands.push({ x: inX(x), y: c.top - gap - h, side: 'b' });
+  // The other tags stay tappable: the place that covers the least of them (and stays on the court) wins.
+  const others = [...chips].filter(([t]) => t !== sel).map(([, e]) => (e.querySelector('.tin') ?? e).getBoundingClientRect());
+  const cover = (q: Q) => others.reduce((a, o) => a + Math.max(0, Math.min(q.x + w, o.right) - Math.max(q.x, o.left)) * Math.max(0, Math.min(q.y + h, o.bottom) - Math.max(q.y, o.top)), 0);
+  const fits = (q: Q) => q.x >= K.left + m && q.x + w <= K.right - m && q.y >= K.top + m && q.y + h <= K.bottom - m;
+  let q = cands.map((x, k) => ({ x, v: cover(x) + (fits(x) ? 0 : 1e7) + k * 40 })).sort((a, b) => a.v - b.v)[0].x;
+  // No room on the court: kept on the screen.
+  if (!fits(q)) q = { ...q, x: Math.min(Math.max(q.x, R.left + m), R.right - m - w), y: Math.min(Math.max(q.y, R.top + m), R.bottom - m - h) };
+  el.style.transform = `translate(${Math.round(q.x - R.left)}px, ${Math.round(q.y - R.top)}px)`;
+  el.dataset.side = q.side;
+  el.style.setProperty('--ay', `${Math.round(Math.min(h - 12, Math.max(12, cy - q.y)))}px`);
+  el.style.setProperty('--ax', `${Math.round(Math.min(w - 12, Math.max(12, cx - q.x)))}px`);
+}
+function bindPop() {
+  const el = $('pop');
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); });
+  el.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.pp-opt');
+    if (b && live && !busy && !flip()) pickOpt(+b.dataset.o!);
+  });
+  el.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || !live || busy || flip()) return;
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.pp-opt');
+    if (!b || +b.dataset.o! === opt) return;
+    opt = +b.dataset.o!;
+    show();
+  });
+}
 /** Show the state: tags, panel, the play drawn on the court (the hovered target's first one, else the selected one). */
 function show(quiet = false) {
   if (flip()) { showDef(quiet); return; }
@@ -1368,6 +1458,7 @@ function onCourtDown(e: PointerEvent) {
   if (flip()) { const k = readAt(e); if (k >= 0) pickRead(k); return; }
   const t = pickTarget(e);
   if (t !== null) tapTarget(t);
+  else if (sel !== null) back();
 }
 function onCourtMove(e: PointerEvent) {
   if (!live || busy || e.pointerType !== 'mouse') return;
@@ -1924,6 +2015,8 @@ async function shoot(stepBack: boolean) {
   const md = dfn(i);
   if (dist(md, e) < 2.6) later(Math.max(0, rel - 0.15), () => { faceTo(md, e.x, e.y); playAnim(md, 'Block_2', 60); jump(md, 0.6, 0.5); });
   await wait(rel);
+  // Pressed up close, a miss is his man's: he gets a hand on it (the swat), it never reaches the rim.
+  if (!made && stanceOn(s) === 'press' && dist(md, e) < 2.6) { await swat(i, i); return; }
   const d = dist(e, H);
   const RIM = w3(H.x, H.y, 3.05);
   const dur = 0.6 + d * 0.05;
@@ -1943,31 +2036,110 @@ async function shoot(stepBack: boolean) {
     celebrate(i);
   } else {
     world.kickRim(); sfx.rim(); world.shake = 0.25;
-    throwTo(new ArcCurve(RIM, w3(H.x + (Math.random() - 0.5) * 3, H.y + 2.2, 0.15), 0.8), 0.6);
-    if (stanceOn(s) === 'press') { hitWord(md, 'BLOCKED!', 'bad'); say('BLOCKED!', BAD); world.hitStop(0.08); }
-    else say('CLANK!', BAD);
+    say('CLANK!', BAD);
     badFx(); pxsfx.ooh();
+    await rebound(i);
   }
-  await wait(1.3);
+  await wait(made ? 1.3 : 0.9);
   finishPoss();
 }
+/**
+ * A miss comes off the rim long or short: the defender nearest to where it comes down boxes out and grabs it in the
+ * air, the nearest attacker (not the shooter) goes up with him a moment late.
+ */
+async function rebound(shooter: number) {
+  const L = { x: clampX(H.x + (Math.random() - 0.5) * 3.4), y: clampY(H.y + 1.6 + Math.random() * 1.6) };
+  const byDist = (xs: number[], f: (k: number) => Ent) => xs.map((k) => f(k)).sort((a, b) => dist(a, L) - dist(b, L));
+  const g = byDist([...TEAM], dfn)[0];
+  const o = byDist(TEAM.filter((k) => k !== shooter), att)[0];
+  const dur = 0.7;
+  // Both run to where it comes down (the attacker a step behind, on the far side of the defender).
+  const ux = L.x - H.x, uy = L.y - H.y, ul = Math.hypot(ux, uy) || 1;
+  g.fast = true; o.fast = true;
+  glide(g, L.x, L.y, Math.min(0.55, dist(g, L) / 7 + 0.15));
+  if (o) glide(o, L.x + (ux / ul) * 0.7, L.y + (uy / ul) * 0.7, Math.min(0.6, dist(o, L) / 7 + 0.2));
+  later(dur - 0.3, () => { faceTo(g, H.x, H.y); playAnim(g, 'Rebound_1', 60); if (o) { faceTo(o, H.x, H.y); playAnim(o, 'Rebound_2', 60); } });
+  await throwTo(new ArcCurve(w3(H.x, H.y, 3.05), v3(L, 2.3), 1.0), dur);
+  carrier = g; loose = null;
+  g.fast = false; if (o) o.fast = false;
+  pxsfx.thud();
+  hitWord(g, 'REBOUND', 'bad');
+}
+/** The shot is swatted out of his hand: his man jumps with it, the ball flies off and he picks it up. */
+async function swat(shooter: number, d: number) {
+  const e = att(shooter), md = dfn(d);
+  faceTo(md, e.x, e.y);
+  playAnim(md, 'Block_3', 55);
+  jump(md, 0.9, 0.5);
+  world.hitStop(0.1); world.shake = 0.35;
+  world.burst(md.x, md.y, 2.6, 'spark', 0.7);
+  pxsfx.thud(); badFx(); pxsfx.ooh();
+  hitWord(md, 'BLOCKED!', 'bad');
+  say('BLOCKED!', BAD);
+  const l = dist(e, H) || 1;
+  const L = { x: clampX(e.x + ((e.x - H.x) / l) * 2.2 + (Math.random() - 0.5) * 2), y: clampY(e.y + ((e.y - H.y) / l) * 2.2 + 0.4) };
+  await throwTo(new ArcCurve(hand(e, 2.2), v3(L, 0.15), 1.2), 0.55);
+  glide(md, L.x, L.y, Math.max(0.3, dist(md, L) / 6));
+  await wait(Math.max(0.3, dist(md, L) / 6));
+  faceTo(md, e.x, e.y);
+  later(playAnim(md, 'Rebound_3', 55) * 0.4, () => { carrier = md; loose = null; });
+  await wait(1.1);
+  finishPoss();
+}
+/**
+ * Each player's dunks in the pack: at the rim (from the post) and flying in from farther out, and the one he saves
+ * for a big combo.
+ */
+const DUNKS: { near: string[]; far: string[]; big: string }[] = [
+  { near: ['Dunk_2', 'Dunk_4'], far: ['Dunk_6', 'Dunk_3'], big: 'Dunk_5' },
+  { near: ['Dunk_4', 'Dunk_1'], far: ['Dunk_3', 'Dunk_6'], big: 'Dunk_5' },
+  { near: ['Dunk_7', 'Dunk_1', 'Dunk_2'], far: ['Dunk_5', 'Dunk_3'], big: 'Dunk_7' },
+];
+/** Where a dunk leaves the floor: this far from the rim, on his side of it. */
+const TAKEOFF = 1.5;
+const takeoff = (p: P): P => { const l = dist(p, H) || 1; return { x: H.x + ((p.x - H.x) / l) * TAKEOFF, y: Math.max(H.y + 0.6, H.y + ((p.y - H.y) / l) * TAKEOFF) }; };
 /** A dunk: the holder's own, an alley-oop thrown now, or a lead lob already caught at the end of the beat. */
 async function slam(i: number, oop: boolean, caught = false) {
   const e = att(i);
+  const mult = Math.max(1, combo);
+  const D = DUNKS[i];
+  const far = oop || dist(e, H) > TAKEOFF + 0.9;
   if (oop) {
+    // The lob goes up to where he will be: he sprints to the rim and catches it in the air.
     say('ALLEY-OOP!', GOLD);
     world.aura(wi(i), 'wind', 1.0, false);
-    await new Promise<void>((res) => passBall(sim.holder, sim.off[i], true, res));
+    const T = takeoff(e);
+    const fr = att(sim.holder);
+    faceTo(fr, T.x, T.y);
+    playAnim(fr, 'Free_Throw', 60);
+    pxsfx.whoosh(); heatTrail();
+    const dur = Math.max(0.55, dist(fr, T) / 10);
+    e.fast = true;
+    glide(e, T.x, T.y, dur * 0.8);
+    later(dur * 0.8, () => { faceTo(e, H.x, H.y); playAnim(e, 'Jump_TwoFeet_Ball', 50); jump(e, 1.4, 0.5); });
+    await throwTo(new ArcCurve(hand(fr, 1.3), v3(T, 2.9), 1.8), dur);
+    world.ballTrail(null);
+    e.fast = false;
+    hitWord(e, 'CAUGHT!', 'gold');
+  } else if (far && !caught) {
+    // The run-up: he sprints in with the ball and leaves the floor at the takeoff spot.
+    const T = takeoff(e);
+    const t = Math.max(0.2, dist(e, T) / 7.5);
+    e.fast = true;
+    glide(e, T.x, T.y, t);
+    await wait(t);
+    e.fast = false;
   }
   give(i);
-  void caught;
-  const mult = Math.max(1, combo);
   const pts = 2 * mult;
-  const tag = mult >= 3 ? 'Dunk_1' : 'Dunk_3';
+  const tag = mult >= 3 ? D.big : pick(far ? D.far : D.near);
   faceTo(e, H.x, H.y);
   const rel = (Math.max(1, releaseIndex(tag)) * 70) / 1000;
   playAnim(e, tag, 70);
   glide(e, H.x + (e.x < H.x ? -0.3 : 0.3), H.y + 0.5, rel);
+  // His man goes up a moment late: the poster.
+  const md = dfn(i);
+  if (dist(md, H) < 3.4) later(Math.max(0, rel - 0.3), () => { faceTo(md, H.x, H.y); playAnim(md, 'Block_1', 60); jump(md, 0.7, 0.5); });
   if (!world.reduce) world.cinematic(H.x, H.y + 0.5, 2.0, 1.1);
   if (mult >= 2) world.aura(wi(i), 'fire', rel + 0.6, mult >= 3);
   if (mult >= 3 && fxOn()) world.cutInLines(0.6);
@@ -2007,27 +2179,73 @@ function hud() {
   c.classList.toggle('foe', flip());
 }
 async function possession() {
+  const first = poss === 0;
+  // Where the last ball left everyone, and the ball (held, or lying on the floor).
+  const was = ents.map((e) => ({ x: e.x, y: e.y }));
+  const held = carrier;
+  const lying = !held && loose ? { x: loose.x + COURT_W / 2, y: loose.z + COURT_H / 2 } : null;
   // In a match we attack the odd balls, the rival the even ones (the sprites swap roles before anyone is placed).
   side = VERSUS && poss % 2 === 1 ? 'them' : 'us';
   sim = newSim();
-  for (const e of ents) { e.act = null; e.glide = null; e.jumpT = 0; }
+  for (const e of ents) { e.act = null; e.glide = null; e.jumpT = 0; e.fast = false; }
   world.fxClear();
   slow = 0; hurry = false; dazed.fill(0);
   placeFromSim();
-  for (const e of ents) { e.px = e.x; e.py = e.y; }
   combo = 0; turns = TURNS;
   poss += 1;
-  give(PG);
   world.overview();
   freshTurn = true;
   hud();
-  await wait(0.3);
+  if (first) {
+    for (const e of ents) { e.px = e.x; e.py = e.y; }
+    give(PG);
+    await wait(0.3);
+  } else await checkBall(was, held, lying);
   say(flip() ? 'DEFENSE' : 'YOUR BALL', flip() ? FOE_C : LIGHT, `BALL ${poss} OF ${POSSESSIONS}`);
   sfx.whistle();
   live = true; busy = false; sel = null; opt = flip() ? -1 : 0; hovR = -1; duel = null;
   renderMenu();
   await new Promise<void>((res) => { ended = res; });
   ended = null;
+}
+/**
+ * Between two balls nobody jumps to his new spot: everyone runs there, the new defense picks the ball up (or the
+ * player who has it keeps it) and checks it to the point guard at the top, as in a pickup game.
+ */
+async function checkBall(was: P[], held: Ent | null, lying: P | null) {
+  const to = ents.map((e) => ({ x: e.x, y: e.y }));
+  ents.forEach((e, k) => { e.x = e.px = was[k].x; e.y = e.py = was[k].y; });
+  const ball = held ? { x: held.x, y: held.y } : lying ?? { x: H.x, y: H.y + 0.6 };
+  const bringer = held ?? TEAM.map(dfn).sort((a, b) => dist(a, ball) - dist(b, ball))[0];
+  carrier = held; flight = null;
+  if (!held) loose = v3(ball, 0.15);
+  // At a jog (never faster than a sprint at the peak of the eased move).
+  const run = (e: Ent, p: P) => { const t = Math.min(2.2, Math.max(0.45, dist(e, p) / 5.2)); glide(e, p.x, p.y, t); return t; };
+  let tAll = 0;
+  ents.forEach((e, k) => { if (e !== bringer) tAll = Math.max(tAll, run(e, to[k])); });
+  // The one who brings it first goes to the ball and picks it up.
+  let tB = 0;
+  if (!held) {
+    const tRun = run(bringer, ball);
+    await wait(tRun);
+    faceTo(bringer, H.x, H.y);
+    const tPick = playAnim(bringer, 'Rebound_3', 55);
+    later(tPick * 0.4, () => { carrier = bringer; loose = null; });
+    await wait(tPick);
+    tB = tRun + tPick;
+  }
+  const tGo = run(bringer, to[ents.indexOf(bringer)]);
+  await wait(Math.max(tGo, tAll - tB) + 0.15);
+  // The check: a bounce pass to the point guard.
+  const pg = att(PG);
+  if (bringer !== pg) {
+    faceTo(bringer, pg.x, pg.y); faceTo(pg, bringer.x, bringer.y);
+    playAnim(bringer, 'Jab', 60);
+    pxsfx.whoosh();
+    await throwTo(new ArcCurve(hand(bringer, 1.0), hand(pg, 1.1), 0.25), Math.max(0.3, dist(bringer, pg) / 14));
+  }
+  give(PG);
+  for (const e of ents) { e.px = e.x; e.py = e.y; }
 }
 /** Best score when you only attack. */
 function best(): number { try { return Number(localStorage.getItem('trio-best-attack') || 0); } catch { return 0; } }
@@ -2100,6 +2318,7 @@ app.innerHTML = '<div class="screen boot"><p>LOADING...</p></div>';
 Promise.all([loadAtlas(), initIcons(), document.fonts?.load('16px "Press Start 2P"').catch(() => null), document.fonts?.load('italic 800 16px "Barlow Condensed"').catch(() => null)]).then(() => {
   mountScreen();
   bindWindow();
+  bindPop();
   sim = newSim();
   placeFromSim();
   for (const e of ents) { e.px = e.x; e.py = e.y; }

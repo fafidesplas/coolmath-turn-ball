@@ -202,6 +202,11 @@ export class PixelWorld {
   showZones = true;
   /** Reduced motion: no shake, zoom, flashes or letterbox; few particles. */
   reduce = false;
+  /**
+   * Fill the space: when the whole-number scale would leave the court much smaller than the room it has (phones,
+   * 1x screens), the picture drawn at that scale is stretched to fill it (nearest neighbor). Off by default.
+   */
+  fill = false;
   layout: Layout | null = null;
   onLayout: ((l: Layout) => void) | null = null;
   private view: HTMLCanvasElement;
@@ -270,12 +275,26 @@ export class PixelWorld {
     // Smallest command window: five rows (defense has five commands), borders and padding.
     const minWinH = 5 * rowH + 28;
     const fit = (availW: number, availH: number) => Math.max(1, Math.floor(Math.min((availW * dpr) / VIEW_W, (availH * dpr) / VIEW_H)));
-    const sStack = fit(W - 2 * pad, H - 2 * pad - hudH - 2 * gap - minWinH);
     const minSideW = 300;
-    const sSide = fit(W - 2 * pad - gap - minSideW, H - 2 * pad - hudH - gap);
-    const side = sSide > sStack;
-    const s = side ? sSide : sStack;
-    const cw = (VIEW_W * s) / dpr, ch = (VIEW_H * s) / dpr;
+    let side: boolean, s: number, q: number;
+    if (this.fill) {
+      // CSS pixels per scene pixel, whatever they are; drawn at the whole scale below it.
+      const f = (availW: number, availH: number) => Math.max(1 / dpr, Math.min(availW / VIEW_W, availH / VIEW_H));
+      const qStack = f(W - 2 * pad, H - 2 * pad - hudH - 2 * gap - minWinH);
+      const qSide = f(W - 2 * pad - gap - minSideW, H - 2 * pad - hudH - gap);
+      side = qSide > qStack;
+      q = side ? qSide : qStack;
+      s = Math.max(1, Math.floor(q * dpr + 1e-6));
+      // A small gain is not worth uneven pixels.
+      if ((q * dpr) / s < 1.12) q = s / dpr;
+    } else {
+      const sStack = fit(W - 2 * pad, H - 2 * pad - hudH - 2 * gap - minWinH);
+      const sSide = fit(W - 2 * pad - gap - minSideW, H - 2 * pad - hudH - gap);
+      side = sSide > sStack;
+      s = side ? sSide : sStack;
+      q = s / dpr;
+    }
+    const cw = VIEW_W * q, ch = VIEW_H * q;
     const snap = (v: number) => Math.round(v * dpr) / dpr;
     let L: Layout;
     if (!side) {
@@ -289,7 +308,7 @@ export class PixelWorld {
       const top = Math.max(pad, Math.round((H - groupH) / 2));
       const hudW = Math.round(Math.min(W - 2 * pad, Math.max(cw, winW)));
       L = {
-        side, cols, scale: s / dpr,
+        side, cols, scale: q,
         hud: { l: Math.round((W - hudW) / 2), t: top, w: hudW, h: hudH },
         court: { l: snap((W - cw) / 2), t: snap(top + hudH + gap), w: cw, h: ch },
         win: { l: Math.round((W - winW) / 2), t: Math.round(top + hudH + gap + ch + gap), w: winW, h: winH },
@@ -303,7 +322,7 @@ export class PixelWorld {
       const top = Math.max(pad, Math.round((H - groupH) / 2));
       const bodyT = top + hudH + gap;
       L = {
-        side, cols: winW >= 560, scale: s / dpr,
+        side, cols: winW >= 560, scale: q,
         hud: { l: Math.round(left), t: top, w: Math.round(groupW), h: hudH },
         court: { l: left, t: snap(bodyT + (bodyH - ch) / 2), w: cw, h: ch },
         win: { l: Math.round(left + cw + gap), t: Math.round(bodyT), w: winW, h: Math.round(bodyH) },
@@ -322,7 +341,7 @@ export class PixelWorld {
       el.style.left = `${L.court.l}px`;
       el.style.top = `${L.court.t}px`;
     }
-    this.k = s / dpr;
+    this.k = q;
     this.layout = L;
     this.layoutComics(L, small ? 26 : 30, rowH, infoRowsH);
     if (screen) {
