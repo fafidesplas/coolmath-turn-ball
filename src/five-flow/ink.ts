@@ -145,4 +145,3 @@ export function basketPanel(g: Context, point: Point, age: number, dunk: boolean
   }
   g.restore();
 }
-

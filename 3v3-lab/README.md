@@ -5,7 +5,7 @@ Run `npm run dev` from the root of `coolmath-turn-ball` and open
 
 Tap a teammate, the player with the ball, the rim or a floor mark. Check the preview and tap the same target to confirm. Tap empty court to cancel. The arrow keys, Enter and Escape work too.
 
-The experiment lives in `src/trio-lab/` and uses the existing pixel atlas, audio and team data. It keeps its own score records. The main site's build inputs are unchanged.
+The experiment lives in `src/trio-lab/` and uses the existing pixel atlas, audio and team data. It keeps its own score records.
 
 To check the experiment, run `npx tsc --noEmit` and `npx vite build --config 3v3-lab/vite.config.ts` from the project root. The standalone build goes to `3v3-lab/dist/`. Keep generated assets out of version control.
 

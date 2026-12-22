@@ -50,4 +50,3 @@
 /* The court: a pixel frame (cream line between two ink ones) and a hard shadow. */
 .trio.match-screen .stage::before { left: calc(var(--court-l) - 6px); top: calc(var(--court-top) - 6px); width: calc(var(--court-w) + 12px); height: calc(var(--court-h) + 12px); box-shadow: inset 0 0 0 2px var(--t-ink), inset 0 0 0 4px #fff7ea, inset 0 0 0 6px var(--t-ink), 0 6px 0 var(--t-shade); border-radius: 0; }
 .trio.small.match-screen .stage::before { left: calc(var(--court-l) - 4px); top: calc(var(--court-top) - 4px); width: calc(var(--court-w) + 8px); height: calc(var(--court-h) + 8px); box-shadow: inset 0 0 0 2px #fff7ea, inset 0 0 0 4px var(--t-ink), 0 4px 0 var(--t-shade); }
-

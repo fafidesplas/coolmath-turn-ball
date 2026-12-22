@@ -6,6 +6,12 @@
 
 **Pixel edition:** https://fafidesplas.github.io/coolmath-turn-ball/pixel/ (same rules, odds and techniques, drawn in pixel art; see below)
 
+## Flow and Sunset
+
+- [Flow 5v5](https://fafidesplas.github.io/coolmath-turn-ball/5v5-flow/) includes the tutorial, team management, scouting, training and playoffs.
+- [Team demo](https://fafidesplas.github.io/coolmath-turn-ball/5v5-flow/?demo) opens the squad with 350 credits. Reloading resets it. Career progress is stored separately in the browser.
+- [All modes](https://fafidesplas.github.io/coolmath-turn-ball/menu/) includes Flow 3v3 and both Sunset labs.
+
 ## Run locally
 
 ```bash

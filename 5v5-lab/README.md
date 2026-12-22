@@ -8,7 +8,7 @@ From `coolmath-turn-ball`, run `npx vite` and open `/coolmath-turn-ball/5v5-lab/
 
 - Run `npx tsc --noEmit` to check types.
 - Run `node 5v5-lab/check.mjs` with Node 23.7 or later to exercise the play rules and spacing with a fixed seed.
-- Run `npx vite build --config 5v5-lab/vite.config.ts` for a standalone build in `5v5-lab/dist`. The main build keeps its original inputs.
+- Run `npx vite build --config 5v5-lab/vite.config.ts` for a standalone build in `5v5-lab/dist`.
 
 ## First possession
 

@@ -213,4 +213,3 @@ export function react(s: State, move: Move, roll: number): State {
     default: throw new Error('Cannot return to check during a play');
   }
 }
-
