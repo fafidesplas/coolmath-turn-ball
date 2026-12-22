@@ -1,0 +1,160 @@
+/* Sunset Court. In play, only a number and a short pointer over a player's head.
+   The visual marks stay small. Aiming at the player or the hoop also works. */
+.trio .px-labels .pin {
+  --ink: #191535;
+  --face: #fff4d8;
+  --digit: var(--ink);
+  --pixel: clamp(1.5px, var(--u), 2.5px);
+  --edge: var(--pixel);
+  --plate: 0 var(--edge) var(--ink), 0 calc(-1 * var(--edge)) var(--ink),
+    var(--edge) 0 var(--ink), calc(-1 * var(--edge)) 0 var(--ink),
+    0 calc(2 * var(--edge)) #19153570;
+  padding: 0;
+  white-space: nowrap;
+  font: 400 clamp(18px, calc(var(--u) * 11), 32px)/1 'Jersey 10', monospace;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.trio .px-labels .pin .tin {
+  /* Hover changes the outline only. Moving this box would also move its hit target
+     when nearby labels are laid out again. */
+  translate: none;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(12 * var(--pixel));
+  height: calc(11 * var(--pixel));
+  padding: var(--pixel) calc(2.5 * var(--pixel)) 0;
+  gap: var(--pixel);
+  color: var(--digit);
+  background: var(--face);
+  box-shadow: var(--plate);
+  animation: none;
+}
+.trio .px-labels .pin .ico {
+  width: calc(7 * var(--pixel));
+  height: calc(7 * var(--pixel));
+  margin-top: calc(-1 * var(--pixel));
+}
+.trio .px-labels .pin.ball { --face: #ff893d; }
+.trio .px-labels .pin.open { --face: #45f2c4; }
+.trio .px-labels .pin.gold { --face: #ffd355; }
+.trio .px-labels .pin.sp { --face: #d3b9ff; }
+.trio .px-labels .pin.bad { --face: #ff596e; }
+.trio .px-labels .pin.off { --face: #383151; --digit: #e0d9e8; }
+.trio .px-labels .pin.tchip .tin::before { background: var(--face); }
+.trio .px-labels .pin.tchip .tin::after { background: var(--ink); }
+.trio .px-labels .pin.rim .ico { width: calc(9 * var(--pixel)); height: calc(9 * var(--pixel)); }
+.trio .px-labels .pin.tchip:is(.sel, .hov, :focus-visible) .tin {
+  box-shadow: var(--plate);
+  outline: var(--pixel) solid #fff4d8;
+  outline-offset: var(--pixel);
+}
+.trio .px-labels .pin.dim .tin { opacity: 0.6; }
+.trio .px-labels .pin.tchip.dim:hover .tin { opacity: 1; }
+/* Make room for the shot release directly over the shooter's head. */
+.trio .px-labels:has(.pin.rim.sel) .pin.self:not(:hover) .tin { opacity: 0; }
+
+/* Small stepped targets on the floor, no percentages until a player inspects one. */
+.trio .px-labels .tspot.pin .tin {
+  width: calc(15 * var(--pixel));
+  height: calc(10 * var(--pixel));
+  color: var(--face);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.trio .tspot.pin svg { display: block; width: 100%; }
+.trio .tspot.pin:is(.sel, .hov, :focus-visible) .tin { color: #ffda60; }
+.trio .tspot.pin.dim .tin { opacity: 0.34; }
+.trio .tspot.pin.dim:hover .tin { opacity: 1; }
+@media (any-pointer: coarse) {
+  /* The hit area is centered on what is visibly painted. The renderer pins to the bottom center. */
+  .trio .px-labels button.pin::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+  }
+}
+
+/* Each play is one target. The highlighted row is both its preview and the confirmation. */
+.trio #pop {
+  --ink: #191535;
+  --unit: clamp(1.5px, var(--u), 2.5px);
+  --text: clamp(19px, calc(var(--u) * 11), 27px);
+  --accent: #ff893d;
+  --t-ink: var(--ink);
+  background: var(--ink);
+  width: min(calc(var(--court-w) - 16px), clamp(180px, calc(var(--u) * 108), 270px));
+  min-width: 0;
+  max-width: none;
+  padding: var(--unit);
+  gap: var(--unit);
+  box-shadow: var(--pb), 0 calc(3 * var(--unit)) 0 #19153566;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.trio #pop.gold { --accent: #ffd355; }
+.trio #pop.open { --accent: #45f2c4; }
+.trio #pop::before { background: var(--ink); }
+.trio #pop .pp-opt {
+  --accent-row: var(--accent);
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: max(42px, calc(var(--unit) * 22));
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: calc(var(--unit) * 2);
+  padding: calc(var(--unit) * 2) calc(var(--unit) * 3);
+  background: #383158;
+  color: #fff4d8;
+  font-size: var(--text);
+  cursor: pointer;
+}
+.trio #pop .pp-opt.gold { --accent-row: #ffd355; }
+.trio #pop .pp-opt.cur { background: #fff4d8; color: var(--ink); box-shadow: inset calc(2 * var(--unit)) 0 var(--accent-row); }
+.trio #pop .pp-opt.cur.gold { background: #ffd355; }
+.trio #pop .pp-ic { color: currentColor; }
+.trio #pop .pp-ic .ico { width: calc(9 * var(--unit)); height: calc(9 * var(--unit)); }
+.trio #pop .pp-copy { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.trio #pop .pp-name {
+  line-height: 0.9;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow: visible;
+}
+.trio #pop .pp-copy small {
+  color: #d7d0f0;
+  font: 600 clamp(13px, calc(var(--unit) * 7), 17px)/1.05 'Barlow Condensed', sans-serif;
+}
+.trio #pop .cur .pp-copy small { color: #49365a; }
+.trio #pop .warning .pp-copy small { color: #ffafb4; }
+.trio #pop .cur.warning .pp-copy small { color: #982636; }
+.trio #pop .ch {
+  padding: calc(1.5 * var(--unit)) calc(2 * var(--unit)) var(--unit);
+  color: var(--ink);
+  font-size: clamp(17px, calc(var(--unit) * 10), 25px);
+  background: #45f2c4;
+}
+.trio #pop .ch.mid { background: #ffd355; }
+.trio #pop .ch.lo { background: #ff8291; }
+.trio #pop .pp-confirm { display: flex; align-items: center; visibility: hidden; }
+.trio #pop .pp-confirm .ico { width: calc(7 * var(--unit)); height: calc(7 * var(--unit)); }
+.trio #pop .cur .pp-confirm { visibility: visible; }
+.trio #pop .pp-why { padding: 10px; text-align: center; font-size: var(--text); color: #fff4d8; }
+.trio #tip { font: 600 clamp(14px, calc(var(--u) * 8), 20px)/1.15 'Barlow Condensed', sans-serif; text-align: center; color: #fff4d8; background: #191535f2; }
+.trio #tip.watch, .trio #tip.bad { background: #191535; color: #ffabb7; animation: none; }
+@media (max-width: 540px), (max-height: 460px) {
+  .trio #pop { width: min(164px, calc(var(--court-w) - 16px)); }
+  .trio #pop .pp-ic { display: none; }
+  .trio #pop .pp-opt { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
+
+.trio:has(#pop.show) :is(.banner, .callout.hit) { visibility: hidden; }
+.trio.bare.room-for-hint #tip { top: calc(var(--court-top) + var(--court-h) + 18px); bottom: auto; }

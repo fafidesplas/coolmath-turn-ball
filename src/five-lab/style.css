@@ -1,0 +1,53 @@
+/* Base pixel styles for the match and the optional defense panel.
+   arcade.css handles the title, results and HUD. interaction.css handles court choices. */
+.trio {
+  --u: 2px;
+  --t-bg: #0f0818;
+  --t-win: #241638;
+  --t-win2: #31204a;
+  --t-plate: rgba(255, 247, 234, 0.07);
+  --t-plate2: rgba(255, 247, 234, 0.14);
+  --t-text: #fff7ea;
+  --t-dim: #a898c4;
+  --t-soft: #d4c9e6;
+  --t-ball: #ff7b32;
+  --t-open: #3ddc97;
+  --t-open-t: #6ff0bd;
+  --t-gold: #ffd355;
+  --t-sp: #8b5cf6;
+  --t-sp-t: #c9b6ff;
+  --t-bad: #ff4d6d;
+  --t-ink: #191535;
+  --t-shade: #0b0612a8;
+  /* The pixel outline: the box drawn again one pixel to each side in ink (its corners stay open, the pixel art's
+     round), and the hard shadow under it. */
+  --pb: 0 calc(-1 * var(--u)) 0 var(--t-ink), 0 var(--u) 0 var(--t-ink), calc(-1 * var(--u)) 0 0 var(--t-ink), var(--u) 0 0 var(--t-ink);
+  --ps: 0 calc(3 * var(--u)) 0 var(--t-shade);
+  /* The selected tag: a cream outline inside an ink one. */
+  --pb-sel: 0 calc(-1 * var(--u)) 0 #fff7ea, 0 var(--u) 0 #fff7ea, calc(-1 * var(--u)) 0 0 #fff7ea, var(--u) 0 0 #fff7ea, 0 calc(-2 * var(--u)) 0 var(--t-ink), 0 calc(2 * var(--u)) 0 var(--t-ink), calc(-2 * var(--u)) 0 0 var(--t-ink), calc(2 * var(--u)) 0 0 var(--t-ink), var(--u) var(--u) 0 var(--t-ink), calc(-1 * var(--u)) var(--u) 0 var(--t-ink), var(--u) calc(-1 * var(--u)) 0 var(--t-ink), calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--t-ink);
+  /* The old shapes (the defense's panel) are plain boxes now. */
+  --slant: none;
+  --slant-r: none;
+  --slant-s: none;
+  --notch: none;
+  font-family: 'Jersey 10', 'Press Start 2P', monospace;
+  font-weight: 400;
+  font-style: normal;
+  color: var(--t-text);
+  /* The arena in the dark: the pack's plum, with a faint dither. */
+  background:
+    conic-gradient(rgba(255, 247, 234, 0.022) 25%, transparent 0 50%, rgba(255, 247, 234, 0.022) 0 75%, transparent 0) 0 0 / 8px 8px,
+    radial-gradient(90% 75% at 50% 0%, #3a2356 0%, #1b1029 55%, var(--t-bg) 100%);
+}
+/* A pixel face has no bold and no italic: never fake them. */
+.trio, .trio * { font-synthesis: none; }
+.trio button { font-family: inherit; font-weight: 400; }
+.trio b, .trio strong, .trio em, .trio i, .trio h1, .trio small { font-weight: 400; font-style: normal; }
+.trio .ico { flex: none; }
+/* The pixel icons (a 16 grid) at the interface's pixel. */
+.trio .ico.px { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+
+/* The court: a pixel frame (cream line between two ink ones) and a hard shadow. */
+.trio.match-screen .stage::before { left: calc(var(--court-l) - 6px); top: calc(var(--court-top) - 6px); width: calc(var(--court-w) + 12px); height: calc(var(--court-h) + 12px); box-shadow: inset 0 0 0 2px var(--t-ink), inset 0 0 0 4px #fff7ea, inset 0 0 0 6px var(--t-ink), 0 6px 0 var(--t-shade); border-radius: 0; }
+.trio.small.match-screen .stage::before { left: calc(var(--court-l) - 4px); top: calc(var(--court-top) - 4px); width: calc(var(--court-w) + 8px); height: calc(var(--court-h) + 8px); box-shadow: inset 0 0 0 2px #fff7ea, inset 0 0 0 4px var(--t-ink), 0 4px 0 var(--t-shade); }
+

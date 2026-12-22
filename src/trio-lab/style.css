@@ -1,0 +1,267 @@
+/* Base pixel styles for the match and the optional defense panel.
+   arcade.css handles the title, results and HUD. interaction.css handles court choices. */
+.trio {
+  --u: 2px;
+  --t-bg: #0f0818;
+  --t-win: #241638;
+  --t-win2: #31204a;
+  --t-plate: rgba(255, 247, 234, 0.07);
+  --t-plate2: rgba(255, 247, 234, 0.14);
+  --t-text: #fff7ea;
+  --t-dim: #a898c4;
+  --t-soft: #d4c9e6;
+  --t-ball: #ff7b32;
+  --t-open: #3ddc97;
+  --t-open-t: #6ff0bd;
+  --t-gold: #ffd355;
+  --t-sp: #8b5cf6;
+  --t-sp-t: #c9b6ff;
+  --t-bad: #ff4d6d;
+  --t-ink: #191535;
+  --t-shade: #0b0612a8;
+  /* The pixel outline: the box drawn again one pixel to each side in ink (its corners stay open, the pixel art's
+     round), and the hard shadow under it. */
+  --pb: 0 calc(-1 * var(--u)) 0 var(--t-ink), 0 var(--u) 0 var(--t-ink), calc(-1 * var(--u)) 0 0 var(--t-ink), var(--u) 0 0 var(--t-ink);
+  --ps: 0 calc(3 * var(--u)) 0 var(--t-shade);
+  /* The selected tag: a cream outline inside an ink one. */
+  --pb-sel: 0 calc(-1 * var(--u)) 0 #fff7ea, 0 var(--u) 0 #fff7ea, calc(-1 * var(--u)) 0 0 #fff7ea, var(--u) 0 0 #fff7ea, 0 calc(-2 * var(--u)) 0 var(--t-ink), 0 calc(2 * var(--u)) 0 var(--t-ink), calc(-2 * var(--u)) 0 0 var(--t-ink), calc(2 * var(--u)) 0 0 var(--t-ink), var(--u) var(--u) 0 var(--t-ink), calc(-1 * var(--u)) var(--u) 0 var(--t-ink), var(--u) calc(-1 * var(--u)) 0 var(--t-ink), calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--t-ink);
+  /* The old shapes (the defense's panel) are plain boxes now. */
+  --slant: none;
+  --slant-r: none;
+  --slant-s: none;
+  --notch: none;
+  font-family: 'Jersey 10', 'Press Start 2P', monospace;
+  font-weight: 400;
+  font-style: normal;
+  color: var(--t-text);
+  /* The arena in the dark: the pack's plum, with a faint dither. */
+  background:
+    conic-gradient(rgba(255, 247, 234, 0.022) 25%, transparent 0 50%, rgba(255, 247, 234, 0.022) 0 75%, transparent 0) 0 0 / 8px 8px,
+    radial-gradient(90% 75% at 50% 0%, #3a2356 0%, #1b1029 55%, var(--t-bg) 100%);
+}
+/* A pixel face has no bold and no italic: never fake them. */
+.trio, .trio * { font-synthesis: none; }
+.trio button { font-family: inherit; font-weight: 400; }
+.trio b, .trio strong, .trio em, .trio i, .trio h1, .trio small { font-weight: 400; font-style: normal; }
+.trio .ico { flex: none; }
+/* The pixel icons (a 16 grid) at the interface's pixel. */
+.trio .ico.px { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+
+/* The court: a pixel frame (cream line between two ink ones) and a hard shadow. */
+.trio.match-screen .stage::before { left: calc(var(--court-l) - 6px); top: calc(var(--court-top) - 6px); width: calc(var(--court-w) + 12px); height: calc(var(--court-h) + 12px); box-shadow: inset 0 0 0 2px var(--t-ink), inset 0 0 0 4px #fff7ea, inset 0 0 0 6px var(--t-ink), 0 6px 0 var(--t-shade); border-radius: 0; }
+.trio.small.match-screen .stage::before { left: calc(var(--court-l) - 4px); top: calc(var(--court-top) - 4px); width: calc(var(--court-w) + 8px); height: calc(var(--court-h) + 8px); box-shadow: inset 0 0 0 2px #fff7ea, inset 0 0 0 4px var(--t-ink), 0 4px 0 var(--t-shade); }
+
+/* ---------------------------------------------------------------- the tags over the court */
+.trio .px-labels .tchip, .trio .px-labels .tspot { pointer-events: auto; }
+/* The pinned element only holds the place (world.ts moves it, main.ts nudges it off the others); its inner .tin
+   carries the look. */
+.tchip, .tspot { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tin { position: relative; display: inline-flex; align-items: stretch; }
+/* A player's tag in two parts, like a jersey: who in the tone's color, then what you get, on the window plum. */
+.tchip { --c: #fff7ea; --ct: var(--t-ink); --cv: #fff7ea; font-size: calc(var(--u) * 10); line-height: 1; white-space: nowrap; }
+.tchip .tin { height: calc(var(--u) * 12); background: var(--t-win); box-shadow: var(--pb), var(--ps); }
+.tchip .sg { display: inline-flex; align-items: center; gap: var(--u); padding: var(--u) calc(var(--u) * 3) 0; }
+.tchip .sg.n { background: var(--c); color: var(--ct); }
+.tchip .sg.t { color: var(--cv); box-shadow: inset var(--u) 0 0 var(--t-ink); }
+/* A stepped pointer under the tag, toward the player: ink, with the tone inside. */
+.px-labels .tchip .tin::after, .px-labels .tchip .tin::before { content: ''; position: absolute; left: 50%; translate: -50% 0; }
+.px-labels .tchip .tin::after { bottom: calc(var(--u) * -4); width: calc(var(--u) * 6); height: calc(var(--u) * 3); background: var(--t-ink); clip-path: polygon(0 0, 100% 0, 100% 34%, 84% 34%, 84% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 16% 67%, 16% 34%, 0 34%); }
+.px-labels .tchip .tin::before { z-index: 1; bottom: calc(var(--u) * -2); width: calc(var(--u) * 2); height: var(--u); background: var(--c); }
+.tchip.open { --c: var(--t-open); --ct: var(--t-ink); --cv: var(--t-open-t); }
+.tchip.gold { --c: var(--t-gold); --ct: var(--t-ink); --cv: var(--t-gold); }
+.tchip.sp { --c: var(--t-sp); --ct: #fff7ea; --cv: var(--t-sp-t); }
+.tchip.off { --c: #4a3b63; --ct: var(--t-soft); --cv: var(--t-dim); }
+.tchip.shot { --c: #fff7ea; --ct: var(--t-ink); --cv: #fff7ea; }
+.tchip.ball { --c: var(--t-ball); --ct: #fff7ea; }
+.tchip.ball .sg.n { padding: var(--u) calc(var(--u) * 4) 0 calc(var(--u) * 3); }
+/* Defense: his ideas in red (the likelier one bigger), mint once the read shown covers it. The notes over our men
+   (who is on the ball, who helps) are not buttons. */
+.tchip.bad { --c: var(--t-bad); --ct: #fff7ea; --cv: #ffb3c0; }
+.tchip.idea .sg.t { font-variant-numeric: tabular-nums; }
+.px-labels .tchip.idea.likely { font-size: calc(var(--u) * 11); }
+.tchip.idea.stop { --c: var(--t-open); --ct: var(--t-ink); --cv: var(--t-open-t); }
+.tchip.note { cursor: default; }
+.px-labels .tchip.note { pointer-events: none; font-size: calc(var(--u) * 8); }
+/* A warning over a rival defender (the trap, a turn ahead): not a button. */
+.tchip.intent { cursor: default; }
+.px-labels .tchip.intent { pointer-events: none; }
+.px-labels .tchip.intent .tin { animation: nextpulse2 0.9s steps(2) infinite; }
+@keyframes nextpulse2 { 50% { opacity: 0.6; } }
+/* Under the mouse it rises a pixel; selected it rises two, with a cream outline. */
+.tchip:hover .tin, .tchip.hov .tin { translate: 0 calc(var(--u) * -1); }
+.tchip.sel .tin { translate: 0 calc(var(--u) * -2); box-shadow: var(--pb-sel), 0 calc(4 * var(--u)) 0 var(--t-shade); }
+.px-labels .tchip.sel .tin::after { background: #fff7ea; }
+/* While another target is chosen the rest fold to their first part (the number, the icon): still a tap away. */
+.tchip.dim .sg.t { display: none; }
+.tchip.dim .tin { opacity: 0.85; }
+/* A floor spot folds to its mark. */
+.tspot.dim .pc { display: none; }
+.tspot.dim .sg { padding-right: calc(var(--u) * 2); }
+.tspot.dim .tin { opacity: 0.7; }
+.tchip:focus-visible, .tspot:focus-visible { outline: none; }
+.tchip:focus-visible .tin, .tspot:focus-visible .tin { outline: var(--u) solid #fff7ea; outline-offset: calc(var(--u) * 2); }
+.tchip.demo, .tspot.demo { cursor: default; flex: none; }
+
+/* A spot on the floor: the drive's chance, on its painted mark (centered on it), in the chance's color. */
+.tspot { --c: #fff7ea; font-size: calc(var(--u) * 9); line-height: 1; white-space: nowrap; }
+.px-labels .tspot.pin { top: calc(5 * var(--pixel)); }
+.tspot .tin { height: calc(var(--u) * 10); }
+.tspot .sg { display: inline-flex; align-items: center; gap: var(--u); padding: var(--u) calc(var(--u) * 3) 0 calc(var(--u) * 2); background: #1b1029e0; color: var(--c); box-shadow: inset 0 0 0 var(--u) var(--c), var(--pb), var(--ps); }
+.tspot .ico.px { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+.tspot.hi { --c: var(--t-open-t); }
+.tspot.mid { --c: var(--t-gold); }
+.tspot.lo { --c: #ff8fa3; }
+.tspot:hover .sg, .tspot.hov .sg, .tspot.sel .sg { background: var(--c); color: var(--t-ink); }
+.tspot.sel .sg { box-shadow: inset 0 0 0 var(--u) var(--c), var(--pb-sel), 0 calc(4 * var(--u)) 0 var(--t-shade); }
+
+/* ---------------------------------------------------------------- the plays, in a window by the tag
+   Placed by placePop: beside the tag, above or below it, with a stepped pointer toward it (or docked along the edge
+   of a narrow court). Its head in the target's color, the plays as rows, what the one shown does, and Play. */
+.tb-pop { --c: #fff7ea; --ct: var(--t-ink); position: absolute; left: 0; top: 0; z-index: 8; display: none; flex-direction: column; width: max-content; min-width: calc(var(--u) * 110); max-width: min(calc(var(--u) * 175), calc(var(--court-w) - 16px)); box-sizing: border-box; background: var(--t-win); color: var(--t-text); box-shadow: var(--pb), var(--ps); font-size: calc(var(--u) * 10); line-height: 1; animation: popin 0.1s steps(2); }
+.tb-pop.show { display: flex; }
+@keyframes popin { 0% { opacity: 0; } 100% { opacity: 1; } }
+.tb-pop.open, .tb-pop.hi { --c: var(--t-open); }
+.tb-pop.gold, .tb-pop.mid { --c: var(--t-gold); }
+.tb-pop.sp { --c: var(--t-sp); --ct: #fff7ea; }
+.tb-pop.ball { --c: var(--t-ball); --ct: #fff7ea; }
+.tb-pop.off { --c: #4a3b63; --ct: var(--t-soft); }
+.tb-pop.lo, .tb-pop.bad { --c: #ff8fa3; }
+.tb-pop::before { content: ''; position: absolute; background: var(--t-ink); }
+.tb-pop[data-side='r']::before { left: calc(var(--u) * -4); top: calc(var(--ay) - var(--u) * 3); width: calc(var(--u) * 3); height: calc(var(--u) * 6); clip-path: polygon(100% 0, 100% 100%, 67% 100%, 67% 84%, 34% 84%, 34% 67%, 0 67%, 0 33%, 34% 33%, 34% 16%, 67% 16%, 67% 0); }
+.tb-pop[data-side='l']::before { right: calc(var(--u) * -4); top: calc(var(--ay) - var(--u) * 3); width: calc(var(--u) * 3); height: calc(var(--u) * 6); clip-path: polygon(0 0, 0 100%, 33% 100%, 33% 84%, 66% 84%, 66% 67%, 100% 67%, 100% 33%, 66% 33%, 66% 16%, 33% 16%, 33% 0); }
+.tb-pop[data-side='b']::before { bottom: calc(var(--u) * -4); left: calc(var(--ax) - var(--u) * 3); width: calc(var(--u) * 6); height: calc(var(--u) * 3); clip-path: polygon(0 0, 100% 0, 100% 34%, 84% 34%, 84% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 16% 67%, 16% 34%, 0 34%); }
+.tb-pop[data-side='t']::before { top: calc(var(--u) * -4); left: calc(var(--ax) - var(--u) * 3); width: calc(var(--u) * 6); height: calc(var(--u) * 3); clip-path: polygon(0 100%, 100% 100%, 100% 66%, 84% 66%, 84% 33%, 67% 33%, 67% 0, 33% 0, 33% 33%, 16% 33%, 16% 66%, 0 66%); }
+.tb-pop[data-side='d']::before { display: none; }
+.pp-head { margin: 0; padding: calc(var(--u) * 2) calc(var(--u) * 4) var(--u); background: var(--c); color: var(--ct); font-size: calc(var(--u) * 10); text-transform: uppercase; white-space: nowrap; }
+.pp-head small { margin-left: calc(var(--u) * 3); font-size: calc(var(--u) * 8); opacity: 0.75; letter-spacing: 0.06em; }
+.pp-rows { display: flex; flex-direction: column; gap: var(--u); padding: calc(var(--u) * 2) calc(var(--u) * 2) 0; }
+.pp-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(var(--u) * 3); min-height: calc(var(--u) * 14); padding: var(--u) calc(var(--u) * 3) 0; border: 0; background: var(--t-plate); color: var(--t-text); text-align: left; cursor: pointer; touch-action: manipulation; font-size: calc(var(--u) * 10); line-height: 1; }
+.pp-opt:hover { background: var(--t-plate2); }
+.pp-opt.cur { background: var(--t-win2); box-shadow: inset calc(var(--u) * 2) 0 0 #fff7ea, inset 0 0 0 var(--u) #fff7ea40; }
+.pp-opt.gold.cur { box-shadow: inset calc(var(--u) * 2) 0 0 var(--t-gold), inset 0 0 0 var(--u) #ffd16650; }
+.pp-ic { display: grid; place-items: center; color: var(--t-dim); }
+.pp-opt.cur .pp-ic { color: #fff7ea; }
+.pp-opt.gold .pp-ic { color: var(--t-gold); }
+.pp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 0.02em; }
+.pp-sp { color: var(--t-sp-t); }
+.pp-odds { display: flex; align-items: center; gap: calc(var(--u) * 3); }
+.pp-odds .ch { padding: calc(var(--u) * 1.5) calc(var(--u) * 3) var(--u); font-size: calc(var(--u) * 10); }
+.pp-odds .ch.sure { font-size: calc(var(--u) * 9); }
+.pp-odds .gain { font-size: calc(var(--u) * 8); }
+.pp-line, .pp-why, .pp-hint { margin: 0; padding: calc(var(--u) * 3) calc(var(--u) * 4) 0; font-size: calc(var(--u) * 8); line-height: 1.15; color: var(--t-soft); max-width: calc(var(--u) * 150); }
+.pp-why { color: #ff9aad; padding-bottom: calc(var(--u) * 3); }
+.pp-hint { color: var(--t-dim); }
+.pp-play { margin: calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 2); height: calc(var(--u) * 15); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: var(--u) 0 0; border: 0; background: #fff7ea; color: var(--t-ink); font-size: calc(var(--u) * 11); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; box-shadow: inset 0 calc(var(--u) * -2) 0 #c9b9a3; touch-action: manipulation; }
+.pp-play:hover { background: var(--t-gold); box-shadow: inset 0 calc(var(--u) * -2) 0 #c79a2a; }
+.pp-play:active { padding-top: calc(var(--u) * 3); box-shadow: none; }
+/* Docked along a narrow court: as wide as it, the what-it-does line left out (the court shows it). */
+.tb-pop[data-side='d'] { max-width: none; min-width: 0; }
+.tb-pop[data-side='d'] .pp-line { display: none; }
+
+/* ---------------------------------------------------------------- the tip line at the foot of the court */
+.tb-tip { position: absolute; left: calc(var(--court-l) + var(--court-w) / 2); bottom: calc(100% - var(--court-top) - var(--court-h) + 8px); translate: -50% 0; z-index: 7; display: none; align-items: center; gap: calc(var(--u) * 2); width: max-content; max-width: calc(var(--court-w) - 16px); padding: calc(var(--u) * 2) calc(var(--u) * 5) var(--u); background: #1b1029e6; color: var(--t-soft); box-shadow: var(--pb), var(--ps); font-size: calc(var(--u) * 9); line-height: 1; pointer-events: none; }
+.tb-tip.show { display: flex; animation: popin 0.15s steps(2); }
+.tb-tip b { color: #fff7ea; }
+.tb-tip.bad { background: var(--t-bad); color: #fff7ea; animation: sbblink 1s steps(2) infinite; }
+.tb-tip.run { color: var(--t-dim); background: #1b1029b0; font-size: calc(var(--u) * 8); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ---------------------------------------------------------------- the panel (the defense's, beside the court) */
+.trio.bare .tb-panel { display: none; }
+.trio .tb-panel { position: absolute; left: var(--win-l); top: var(--win-t); width: var(--win-w); height: var(--win-h); z-index: 6; display: flex; flex-direction: column; gap: 10px; padding: 12px; box-sizing: border-box; background: var(--t-win); box-shadow: 0 -4px 0 var(--t-ball), 0 0 0 2px var(--t-ink), 0 6px 0 2px var(--t-shade); overflow: hidden; }
+.tp-who:empty { display: none; }
+.tp-who { flex: none; display: flex; align-items: stretch; min-height: 48px; background: #ff7a1a22; }
+.tw-ball { width: 48px; flex: none; display: grid; place-items: center; background: var(--t-ball); color: #fff; }
+.tw-txt { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 10px; }
+.tw-txt b { font-size: 24px; line-height: 1; text-transform: uppercase; }
+.tw-txt small { font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t-dim); }
+.tw-trap { margin: 0 6px 0 auto; align-self: center; display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; background: var(--t-bad); color: #fff; font-size: 16px; line-height: 1.05; text-transform: uppercase; animation: sbblink 1s steps(2) infinite; }
+.tp-who.def { background: #ff4d6d22; }
+.tw-trap.soon { background: #ff4d6d33; color: #ffb3c0; box-shadow: inset 0 0 0 2px var(--t-bad); }
+.tp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
+.tp-lead { margin: 2px 0 0; font-size: 22px; line-height: 1; text-transform: uppercase; }
+.tp-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tp-legend li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 18px; line-height: 1.2; color: var(--t-soft); }
+.tp-legend li b { color: #fff; }
+.tp-tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.tp-title { margin: 2px 0 0; font-size: 26px; line-height: 1; text-transform: uppercase; }
+.tp-title small { margin-left: 8px; font-size: 16px; letter-spacing: 0.06em; color: var(--t-dim); }
+.tp-why { margin: 0; font-size: 18px; line-height: 1.2; color: #ff9aad; }
+.tp-hint { margin: 0; padding-left: 9px; box-shadow: inset 3px 0 0 var(--t-ball); font-size: 18px; line-height: 1.2; color: var(--t-soft); }
+.tp-opts { display: flex; flex-direction: column; gap: 6px; }
+.tp-opt { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 14px 8px 10px; text-align: left; border: 0; background: var(--t-plate); color: var(--t-text); cursor: pointer; touch-action: manipulation; }
+.tp-opt:hover { background: var(--t-plate2); }
+.tp-opt.cur { background: var(--t-win2); box-shadow: inset 4px 0 0 #fff7ea, inset 0 0 0 2px #fff7ea40; }
+.tp-opt.gold.cur { box-shadow: inset 4px 0 0 var(--t-gold), inset 0 0 0 2px #ffd16650; }
+.to-ic { width: 36px; height: 36px; display: grid; place-items: center; background: rgba(255, 247, 234, 0.09); color: #fff7ea; }
+.tp-opt.cur .to-ic { background: #fff7ea; color: var(--t-ink); }
+.tp-opt.gold .to-ic { color: var(--t-gold); }
+.tp-opt.gold.cur .to-ic { background: var(--t-gold); color: var(--t-ink); }
+.to-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.to-main b { font-size: 22px; line-height: 1; text-transform: uppercase; }
+.to-main small { font-size: 17px; line-height: 1.15; color: var(--t-soft); }
+.to-odds { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+/* A chance: a box in its color (SURE in mint). */
+.ch { padding: 4px 10px 2px; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ch.sure { font-size: 18px; letter-spacing: 0.04em; background: var(--t-open); color: var(--t-ink); }
+.ch.hi { background: var(--t-open); color: var(--t-ink); }
+.ch.mid { background: var(--t-gold); color: var(--t-ink); }
+.ch.lo { background: var(--t-bad); color: #fff7ea; }
+.ch.off { background: var(--t-plate2); color: var(--t-dim); }
+.tp-opt:disabled { opacity: 0.38; cursor: default; }
+.tp-opt:disabled:hover { background: var(--t-plate); }
+.tp-opt.none { padding-top: 6px; padding-bottom: 5px; }
+.tp-opt.none small { display: none; }
+.tp-opt.none .to-odds { flex-direction: row; align-items: center; gap: 8px; }
+.trio.small .tp-ideas { display: none; }
+.tp-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ti-lbl { font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t-dim); }
+.gain { font-size: 16px; letter-spacing: 0.04em; color: var(--t-dim); white-space: nowrap; text-transform: uppercase; }
+.tp-sp { display: inline-block; margin-left: 6px; padding: 3px 8px 1px; font-size: 15px; line-height: 1; color: #fff; background: var(--t-sp); vertical-align: 3px; white-space: nowrap; }
+.tp-then { margin: 0; font-size: 17px; line-height: 1.2; color: var(--t-soft); }
+.tp-then em { margin-right: 6px; color: var(--t-gold); text-transform: uppercase; }
+.tp-run { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.tp-run b { font-size: 34px; line-height: 1; text-transform: uppercase; }
+.tp-run small { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-dim); }
+.tp-foot { flex: none; display: flex; gap: 8px; }
+.tp-back { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border: 0; background: var(--t-plate2); color: #fff; cursor: pointer; }
+.tp-back:disabled { opacity: 0.35; cursor: default; }
+.tp-go { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 3px 24px 0; border: 0; background: #fff7ea; color: var(--t-ink); font-size: 26px; line-height: 1; text-transform: uppercase; cursor: pointer; box-shadow: inset 0 -4px 0 #c9b9a3; }
+.tp-go:active:not(:disabled) { padding-top: 6px; box-shadow: none; }
+.tp-go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-go:hover:not(:disabled) { background: var(--t-gold); box-shadow: inset 0 -4px 0 #c79a2a; }
+.tp-go:disabled { background: var(--t-plate); color: #75689a; cursor: default; box-shadow: none; }
+.trio.small .tb-panel { padding: 10px; gap: 8px; }
+.trio.small .tp-opt { padding: 7px 12px 6px 8px; gap: 10px; }
+.trio.small .to-main b { font-size: 20px; }
+.trio.small .to-main small { font-size: 16px; }
+.trio.small .tw-txt b { font-size: 21px; }
+.trio.small .tp-legend { gap: 7px; }
+.trio.small .tp-legend li { gap: 4px; font-size: 16px; }
+.trio.small .tp-lead { font-size: 20px; }
+
+/* ---------------------------------------------------------------- the words on the court */
+/* A play's name: a plate in the play's color under the scorebug (the rim is on the right), wiped in by steps. */
+.trio.match-screen .banner { top: calc(var(--hud-t) + var(--u) * 22); bottom: auto; left: var(--hud-l); width: calc(var(--court-w) - 20px); text-align: left; }
+.trio.match-screen:not(.bare) .banner { top: calc(var(--court-top) + 12px); left: calc(var(--court-l) + 14px); }
+.trio .banner .bn-main { padding: calc(var(--u) * 3) calc(var(--u) * 7) var(--u); background: var(--c); color: var(--t-ink); font: 400 min(calc(var(--u) * 24), calc(var(--court-w) * 0.8 / var(--n) / 0.5))/1 'Jersey 10', monospace; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; text-shadow: none; -webkit-text-stroke: 0; box-shadow: var(--pb), var(--ps); clip-path: none; }
+.trio .banner.show .bn-main { animation: bnwipe 0.16s steps(4); }
+@keyframes bnwipe { 0% { clip-path: inset(-10px 100% -10px -10px); } 100% { clip-path: inset(-10px -10px -10px -10px); } }
+/* Its second line (the combo's heat): a dark strip with the play's color. */
+.trio .banner .bn-sub { margin: calc(var(--u) * 4) 0 0; padding: calc(var(--u) * 2) calc(var(--u) * 5) var(--u); background: var(--t-ink); color: var(--c); font: 400 calc(var(--u) * 10)/1 'Jersey 10', monospace; letter-spacing: 0.08em; text-transform: uppercase; clip-path: none; border: 0; box-shadow: var(--pb), var(--ps); }
+/* The decisive frame of an action: one word over the player (ANKLES!, SCREEN!), a sticker with the sprites' ink. */
+.trio .callout { font-family: 'Jersey 10', monospace; font-weight: 400; font-style: normal; text-transform: uppercase; clip-path: none; }
+.trio .callout.hit { font-size: calc(var(--u) * 12); line-height: 1; padding: calc(var(--u) * 2) calc(var(--u) * 4) var(--u); letter-spacing: 0.03em; background: var(--t-ink); color: var(--t-gold); border: 0; box-shadow: inset 0 0 0 var(--u) var(--t-gold), var(--pb), var(--ps); animation: stampin 0.2s steps(3); z-index: 2; }
+.trio .callout.hit.bad { color: #fff7ea; background: #c8163f; box-shadow: inset 0 0 0 var(--u) #ffb3c4, var(--pb), var(--ps); }
+.trio .callout.hit.good { color: var(--t-ink); background: var(--t-open); box-shadow: inset 0 0 0 var(--u) #fff7ea, var(--pb), var(--ps); }
+.trio .callout.hit.calm { animation: none; }
+.trio .callout::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .trio .banner.show .bn-main, .sb-combo, .sb-clock.low b, .tw-trap, .px-labels .tchip.intent .tin, .tb-pop, .tb-tip.show, .tb-tip.bad { animation: none; }
+}
+/* A tag with no room over its player hangs under his feet, its pointer up. */
+.px-labels .tchip.under .tin::after { bottom: auto; top: calc(var(--u) * -4); clip-path: polygon(0 100%, 100% 100%, 100% 66%, 84% 66%, 84% 33%, 67% 33%, 67% 0, 33% 0, 33% 33%, 16% 33%, 16% 66%, 0 66%); }
+.px-labels .tchip.under .tin::before { bottom: auto; top: calc(var(--u) * -2); }
+/* A small court: the window keeps the plays and Play (what each does shows on the court), with rows a finger can hit. */
+.trio.small .pp-line, .trio.small .pp-hint { display: none; }
+.trio.small .pp-opt { min-height: calc(var(--u) * 17); }
+.trio.small .pp-play { height: calc(var(--u) * 17); }

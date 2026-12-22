@@ -1,0 +1,62 @@
+/* Each portrait uses the same strip as that player's in-game cut-in. */
+#brief {
+  position:absolute; inset:0; z-index:8; display:grid;
+  grid-template-rows:12fr repeat(3,19fr) 14fr; gap:1.15cqw; padding:0 2.6cqw;
+  background:radial-gradient(#56406885 17%,transparent 20%) 0 0/.94cqw .94cqw,
+    linear-gradient(115deg,#49274e,#261839 60%,#3b2143);
+  color:var(--paper); font:600 3.2cqw/1 'Barlow Condensed',sans-serif;
+}
+#brief :is(header,footer) {display:flex;align-items:center;justify-content:space-between;padding:0 1.4cqw}
+#brief header {text-transform:uppercase;font:400 4.4cqw/1 'Jersey 10',monospace}
+#team-title {font:italic 900 7.7cqw/.96 'Barlow Condensed',sans-serif;letter-spacing:-.02em;text-shadow:.32cqw .36cqw #b63a3c}
+#brief header i {font-size:.77em;color:var(--t-gold)}
+#brief article {
+  display:flex; background:linear-gradient(103deg,#faac43 0 38%,#fff1c8 38% 40%,#18152f 40.1% 83%,#211b39 83%);
+  box-shadow:0 0 0 .45cqw #180f2b,0 .75cqw 0 #120e22;
+  overflow:hidden; position:relative;
+}
+#brief .face {
+  position:relative; flex:0 0 41%; overflow:hidden;
+  clip-path:polygon(0 0,100% 0,88.4% 100%,0 100%);
+}
+#brief .face::before {
+  content:"";position:absolute;inset:0;background-image:url('./portraits.webp');
+  background-size:auto 319%; background-position:56% calc(1.6% + var(--row)*48.4%);
+}
+#brief .face b {
+  position:absolute; bottom:0; left:0; padding:.46cqw 2.45cqw .16cqw 1cqw;
+  color:#fff2d6;background:var(--t-ink);font:400 5.2cqw/.86 'Jersey 10',monospace;
+  clip-path:polygon(0 0,100% 0,88% 100%,0 100%);
+}
+#brief .bio {display:flex;flex-direction:column;justify-content:center;gap:1.05cqw;padding:0 0 0 1.6cqw}
+.player-name {font:italic 900 6.3cqw/.89 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.player-name i {font:600 3.15cqw/1 'Barlow Condensed',sans-serif; color:#d5c6e7;letter-spacing:.045em}
+#brief .skill {display:flex;align-items:center;gap:1.65cqw;white-space:nowrap;font-size:3.37cqw}
+.skill strong {font:italic 900 3.8cqw/.98 'Barlow Condensed',sans-serif;color:#ffd165;text-transform:uppercase}
+.trait {color:#dcceee;font-size:3cqw}
+.trait b {font-weight:700;color:var(--mint);letter-spacing:.04em}
+#brief footer {font-size:3.4cqw;line-height:1.04}
+#brief footer button {
+  display:flex;gap:1cqw;align-items:center;justify-content:center; width:43cqw;height:9.1cqw;
+  font:400 6.1cqw/.95 'Jersey 10',monospace;text-transform:uppercase;
+  background:#ffbe48;color:var(--t-ink);border:0;cursor:pointer;
+  box-shadow:inset 0 .7cqw #ffeb8c,inset 0 -1cqw #f0732c,0 0 0 .54cqw var(--t-ink),0 .9cqw 0 .54cqw #a43c45;
+}
+#brief button .ico {width:4cqw;height:4cqw}
+#brief footer button:hover {background:#ffe486}
+#brief footer button:active {translate:0 .6cqw}
+#match:has(#brief:not([hidden])) #call {justify-content:center;font-size:min(3.55cqw,5.25dvh);text-align:center}
+@media (prefers-reduced-motion:no-preference) {
+  #brief article {animation:lineup-in .26s steps(6) calc(var(--row)*.085s) both}
+  @keyframes lineup-in {from {opacity:0;translate:-5cqw 0}to{opacity:1;translate:0 0}}
+}
+#count.clutch {color:#ff8c76}
+.pick.signature {--face:#ffd153}
+.pick.signature span {padding-inline:.34em}
+.pick.signature span::before {content:'★';font-size:.78em;vertical-align:.06em;margin-right:.22em}
+.pick.signature:is(:focus-visible,:hover) {--face:#ffe991}
+#rules .guide-player b {font:400 23px/1 'Jersey 10',monospace;min-width:32px;color:#ffbe55}
+#res:has(.match-stats) {font-size:min(4dvh,6vw);width:min(90vw,65dvh);top:max(23%,70px + 9dvh)}
+.match-stats b {color:#ffcf52}
+.match-stats small {font-size:.78em}
+.totals {font-size:.69em;color:#dbcbed;margin-top:.56em}

@@ -1,0 +1,53 @@
+/* A slanted panel over the empty side of the floor. All clipping is local to the panel. */
+.front-court #start:not(.results) h1::after {
+  content: "FLOW";
+  display: block; position: absolute; left: 50%; top: 100%; transform: translate(-50%, -8%) rotate(-4deg);
+  background: #20152e; color: #ffda7c; padding: .12em .85em .2em;
+  font: italic 900 min(3dvh,4vw)/1 'Barlow Condensed', sans-serif;
+  letter-spacing: .12em; white-space: nowrap;
+  clip-path: polygon(8% 0,100% 0,92% 100%,0 100%);
+}
+.front-court .closeup {
+  --span: .72; --sign: -1;
+  --cut: polygon(0 11%,100% 0,89% 90%,0 100%);
+  display: none; position: absolute; z-index: 6;
+  width: calc(100% * var(--span));
+  height: auto;
+  bottom: 3%; aspect-ratio: 2.96;
+  left: 0; pointer-events: none;
+  filter: drop-shadow(0 3px 0 #170f23aa);
+}
+.front-court .closeup.right {
+  --sign: 1;
+  left: auto; right: 0;
+}
+.front-court .closeup.corner { --span: .49; }
+.front-court .closeup.play { display: block; animation: cutin var(--time) both; }
+.closeup .page, .closeup .border, .closeup .crop {
+  position: absolute; inset: 0; clip-path: var(--cut); background: #170f23;
+}
+.closeup.right .page { transform: scaleX(-1); }
+.closeup .border { inset: 3% 1.6% 3% 0; background: #fff3d4; }
+.closeup .crop { inset: 2% 1.15% 2% 0; overflow: hidden; }
+.closeup img {
+  position: absolute; width: auto; height: 342%; max-width: none; left: 48%;
+  transform: translateX(-50%); image-rendering: auto;
+}
+.closeup b {
+  position: absolute; left: 4%; bottom: -3%; transform: rotate(-3deg);
+  font: italic 900 calc(100cqw * var(--span) * .078)/1 'Barlow Condensed', sans-serif;
+  letter-spacing: -.025em; color: #fff5de; text-shadow: .06em .07em 0 #ed4e26;
+  background: #170f23; padding: .11em .64em .17em .36em;
+  clip-path: polygon(0 0,100% 0,91% 100%,0 100%);
+}
+.closeup.right b { left: auto; right: 4%; transform: rotate(3deg); }
+@keyframes cutin {
+  0% { opacity: 0; translate: calc(var(--sign) * 55%) 0; }
+  13% { opacity: 1; translate: 0 0; }
+  80% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: calc(var(--sign) * 29%) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .front-court .closeup.play { display: none; }
+}
+

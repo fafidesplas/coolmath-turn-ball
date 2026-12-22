@@ -1,0 +1,139 @@
+.five #floor {
+  position:absolute; left:var(--court-l); top:var(--court-top);
+  width:var(--court-w); height:var(--court-h); z-index:4;
+  container-type:inline-size; pointer-events:none; user-select:none;
+}
+#floor [hidden], .closeup img[hidden] {display:none!important}
+#touch {position:absolute; inset:0; pointer-events:auto; touch-action:manipulation}
+#touch button {
+  position:absolute; translate:-50% -50%; border:none; padding:0;
+  cursor:pointer; background:none; border-radius:30%;
+  -webkit-tap-highlight-color:transparent;
+}
+#touch .jersey {width:max(6.6%,32px); height:max(12%,36px); z-index:1}
+#touch .hoop {width:15%;height:14%}
+#touch .diamond {width:max(6%,32px); height:max(7%,32px);display:grid;place-items:center}
+#touch .diamond i {
+  display:block; width:clamp(10px,2.1cqw,20px); aspect-ratio:1;
+  background:#282140; border:clamp(2px,.38cqw,4px) solid #fff4d8;
+  transform:scaleY(.7) rotate(45deg); box-shadow:0 0 0 2px #241833,3px 3px 0 2px #301c4242;
+}
+#touch.aiming .diamond:not([aria-expanded=true]) {opacity:.36}
+#touch .diamond[aria-expanded=true] i, #touch .diamond:hover i {background:#ffe067; border-color:#281638;box-shadow:0 0 0 2px #ffe067}
+#touch :is(.jersey,.hoop):is(:focus-visible,[aria-expanded=true])::after,
+#touch :is(.jersey,.hoop):hover::after {
+  content:""; position:absolute; width:clamp(14px,3cqw,32px); height:clamp(10px,1.8cqw,25px);
+  bottom:102%; left:50%; translate:-50%;
+  background:#ffdf5b; clip-path:polygon(0 0,50% 35%,100% 0,50% 100%);
+}
+#touch .hoop:is(:focus-visible,[aria-expanded=true])::after {border-radius:0}
+#touch .hoop:after {margin-bottom:2px}
+#touch .jersey:hover,#touch button:focus-visible {outline:none}
+#touch .diamond:focus-visible i{outline:3px solid #ffdb51;outline-offset:3px}
+#hint {
+  position:absolute; bottom:1.55%; left:50%;translate:-50%; width:max-content;max-width:96%;
+  font:600 clamp(13px,2.25cqw,20px)/1.2 'Barlow Condensed',sans-serif;
+  color:#fff5da; text-align:center; background:#221634f0; padding:.24em .85em .32em;
+}
+#card {
+  pointer-events:auto; width:min(248px,max(174px,31.7cqw),calc(100% - 16px)); position:absolute;
+  background:#23183c; box-shadow:0 0 0 3px #20132c,0 6px 0 3px #130a2940;
+  line-height:1; text-align:left; font-size:clamp(18px,3cqw,28px);
+  color:#fff5db; z-index:3;
+}
+#card header {display:flex;align-items:center;gap:.32em;padding:.22em .28em .27em;background:#1f1633}
+#card .who{min-width:0;flex:1}
+#card b {display:block;text-transform:uppercase;line-height:.96}
+#card small {display:block;font:600 clamp(12px,1.91cqw,16px)/1.1 'Barlow Condensed',sans-serif}
+#card header small {color:#e8cdee}
+#card .who i {color:#ffcb54;font-size:.81em}
+#card button {display:flex;align-items:center;gap:.24em;justify-content:space-between;font:inherit;cursor:pointer;color:inherit;text-align:left;background:#382d56;padding:.35em .32em;border:0}
+#card button.dismiss {font-size:1.13em;padding:0;justify-content:center;aspect-ratio:1;min-width:26px;align-self:start;color:#dfcfee}
+#card [role=menuitem] {width:100%;min-height:44px;border-top:2px solid #1f1633}
+#card [role=menuitem] span {flex:1}
+#card [role=menuitem] .ico {width:.91em;height:.91em}
+#card [role=menuitem][aria-current=true] {color:#201531;background:#fff2d6;box-shadow:inset 4px 0 0 #ff7729}
+#card [role=menuitem]:hover {background:#ffdb75;color:#241530}
+#card button:focus-visible{outline:3px solid #ffb93d;outline-offset:-3px}
+#card em {font-size:.92em; padding:.13em .16em; background:#5deac4; color:#1b1031;text-transform:uppercase}
+.profile { width:1.93em; height:1.94em; background-image:url(./portraits.webp);background-size:auto 315%;background-position:56% 0%;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+.face-1 {background-position:54% 50%}
+.face-2,.face-3 {background-image:url(./wings.webp)}
+.face-3 {background-position:54% 50%}
+.face-4 {background-position:67% 99%}
+#combo .league {color:#ac9cc4; font-size:1.3em;letter-spacing:.08em}
+.five .closeup[data-rival] {top:calc(var(--court-top) + .018 * var(--court-h));--span:.42}
+.five .closeup[data-rival] b {color:#b2ffef;text-shadow:.06em .07em #006064}
+.five .closeup b {font-weight:900;font-style:italic}
+.five #res .growth {margin:.46em 0 0;font:600 clamp(13px,2.3dvh,21px)/1.15 'Barlow Condensed',sans-serif;color:#ffd465;text-transform:none}
+.five .banner {pointer-events:none}
+@media (max-height:520px) {
+  #card {width:min(172px,calc(100% - 14px))}
+  #card [role=menuitem] {padding:.16em .28em;min-height:37px}
+  #card header {padding:.13em .22em}
+}
+
+.five:has(#touch:not([hidden])) .banner {display:none}
+.five .banner.finish .bn-main {text-transform:uppercase}
+.five #card .profile {background-size:auto 301%}
+.five #card .face-3 {background-position:51% 50%}
+.face-5,.face-6,.face-7 {background-image:url(./recruits.webp)}
+.face-6 {background-position:55% 50%}
+.face-7 {background-position:59% 99%}
+#start #squad {
+  position:absolute; top:79.5%; left:calc(50% + clamp(112px,21dvh,210px)); translate:0 -40%;
+  gap:.25em; font-size:clamp(20px,3.8dvh,32px); padding:.3em .44em; color:#fff1ca; background:#211633; text-transform:uppercase;
+  border:2px solid #ffc359;box-shadow:0 4px 0 #120a21;
+}
+#start #squad[hidden]{display:none}
+#squad .ico {width:.82em; height:.82em}
+#squad b {font-weight:400;color:#50f6be}
+#team-room {background:#191535;color:#fff4db;max-height:91dvh;width:min(92vw,570px);border:0;box-shadow:0 0 0 3px #ffcf52,0 0 0 7px #171126;padding:clamp(11px,3vmin,22px)}
+#team-room::backdrop {background:#0d091fd9}
+#team-room h2 {text-transform:uppercase;font:400 42px/.95 'Jersey 10',monospace;color:#ffcf52}
+#team-room p {font:500 17px/1.18 'Barlow Condensed',sans-serif;color:#e3daf7;margin:.5em 0}
+#team-room .fixed {display:flex;justify-content:space-between;font-size:clamp(16px,4vw,22px);color:#53edc4}
+#team-room button {border:none;color:#fff3dc;background:#382d56;cursor:pointer}
+#team-room button:disabled {cursor:auto}
+#team-room button:not(:disabled):hover {background:#594983}
+#team-room .dismiss {float:right;width:36px;height:36px;font-size:30px}
+#team-room h3 {text-transform:uppercase;font:400 22px/1 'Jersey 10',monospace;color:#d4beeb;margin:.65em 0 .28em}
+#team-room section>div {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#team-room section button {display:flex;gap:.32em;align-items:center;font-size:clamp(17px,3.1vw,22px);text-align:left;padding:.34em .3em}
+#team-room section .active {box-shadow:inset 0 0 0 2px #4cdca8; background:#242847}
+#team-room i {color:#ffd465;font-size:.86em;text-align:center;line-height:.9;max-width:48px}
+#team-room .active i{color:#5aefc5}
+#team-room .identity {flex:1}
+#team-room small {display:block;font:600 14px/1.05 'Barlow Condensed',sans-serif;color:#ddc8ee}
+#team-room .done {display:block;margin:10px auto 0;padding:4px 28px;background:#ffbc49;color:#231634;text-transform:uppercase;font-size:26px}
+@media (max-width:650px){
+  #start #squad {left:75%;top:92%;font-size:18px}
+  #start:has(#squad:not([hidden])) #guide {left:31%}
+  #team-room section button {display:grid;grid-template-columns:auto 1fr;gap:.2em}
+  #team-room i {grid-column:1/-1;max-width:none;font-size:18px}
+}
+
+#rules {width:min(92vw,460px);overflow-y:auto}
+#rules :is(p,ul) {margin:12px 0}
+#rules ul {gap:10px}
+#rules button {margin:12px auto 4px}
+@media (max-height:600px) and (min-width:540px){
+  #rules {width:min(94vw,740px)}
+  #rules :is(p,ul) {margin:8px 0}
+  #rules ul {gap:7px 16px}
+}
+
+/* Ready to rehearse. Keep the read on the court and the odds secondary. */
+#card .replay {align-self:center; color:#71ffe0; background:#392e56; width:1.26em; height:1.26em; padding:.22em;flex:none}
+#card .replay svg {width:100%;height:100%}
+#card .replay:hover {background:#20766d;color:#fff4db}
+#card em {font:600 clamp(12px,1.98cqw,17px)/1 'Barlow Condensed',sans-serif; background:none;color:inherit;opacity:.78; text-transform:none}
+#card [aria-current=true] small {color:#423258}
+#card .dismiss {background:none;min-width:20px}
+#touch.aiming .diamond:not([aria-expanded=true]) {opacity:.16}
+#hint.above {top:2%;bottom:auto}
+#touch.aiming ~ #hint {color:#fef8e4; border-left:.23em solid #50ffd6; box-shadow:0 .14em 0 #120a21a6}
+@media (max-width:620px), (max-height:520px) {
+  #card .profile {display:none}
+  #card .replay {width:25px;height:25px}
+}
