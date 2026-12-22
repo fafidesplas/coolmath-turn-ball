@@ -5,8 +5,9 @@ import './style.css';
 interface Mode { href: string; name: string; tag: string; text: string }
 const GROUPS: { title: string; modes: Mode[] }[] = [
   {
-    title: 'FLOW · FULL COURT',
+    title: 'FULL COURT',
     modes: [
+      { href: '../5v5-duel/', name: 'Duel 5v5', tag: 'MAIN', text: 'Pick your play while your opponent chooses in secret. Play both ends of the court or watch the highlights.' },
       { href: '../5v5-flow/', name: 'Flow 5v5', tag: 'CAREER', text: 'Start with ten seconds left. Build your squad, sign players and play through the conference playoffs.' },
       { href: '../5v5-flow/?demo', name: 'Team demo', tag: '5V5', text: 'Try training and transfers with 350 credits. Play with your lineup. Reload to reset the demo. Your career stays separate.' },
       { href: '../3v3-flow/', name: 'Flow 3v3', tag: 'MATCH', text: 'Choose when to drive, pass or shoot. Defend the other end and turn a steal into a fast break.' },
@@ -31,7 +32,7 @@ const GROUPS: { title: string; modes: Mode[] }[] = [
       { href: '../plan/', name: 'Plan 3v3', tag: 'NEW', text: 'See what the defense will do, give each of your three players an order, and watch it happen exactly as planned. Find the hole, build heat, get on fire.' },
       { href: '../5v5/', name: 'Playbook 5v5', tag: 'NEW', text: 'Coach a five: call a play seeing their scheme, watch it run, and pick the read at its key moment. On defense, set the scheme and choose how to react.' },
       { href: '../pixel/', name: 'Pixel 3x3', tag: 'LEAGUE', text: 'The pixel edition: top-down court, techniques, combos, specials and a league.' },
-      { href: '../', name: '3D 3x3', tag: 'ORIGINAL', text: 'The first version, in 3D: turn-based possessions with exact odds.' },
+      { href: '../classic/', name: '3D 3x3', tag: 'ORIGINAL', text: 'The first version, in 3D: turn-based possessions with exact odds.' },
     ],
   },
   {

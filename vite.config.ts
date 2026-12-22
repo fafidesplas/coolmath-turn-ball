@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-// Keep the original game at the root and build each prototype at its own Pages URL.
+// Duel is the main game. Keep its direct link and the original 3D edition available.
 export default defineConfig({
   base: '/coolmath-turn-ball/',
   build: {
@@ -9,7 +9,8 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       input: {
-        main: 'index.html', pixel: 'pixel/index.html', duel: '1v1/index.html',
+        main: 'index.html', fiveDuel: '5v5-duel/index.html', classic: 'classic/index.html',
+        pixel: 'pixel/index.html', duel: '1v1/index.html',
         cards: 'cards/index.html', team: '5v5/index.html', plan: 'plan/index.html',
         combo: 'combo/index.html', rush: 'rush/index.html', atb: 'atb/index.html',
         trio: '3v3/index.html', solo: 'solo/index.html', anims: 'anims/index.html',

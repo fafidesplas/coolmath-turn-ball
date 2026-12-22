@@ -1,8 +1,16 @@
 # Turn Ball
 
+[Play Turn Ball 5v5 Duel](https://fafidesplas.github.io/coolmath-turn-ball/)
+
+Duel is the main game. Both sides choose in secret on each play. Play two 30-second halves or select Highlights to watch the matchups.
+
+The site root and [5v5 Duel](https://fafidesplas.github.io/coolmath-turn-ball/5v5-duel/) share the same implementation in `src/five-duel/`. Run `node --experimental-strip-types 5v5-duel/check.mjs` to test the match rules and presentation.
+
+## Classic 3D
+
 3x3 street hoops in 3D, one move at a time. Every possession is a short chain of decisions: shoot, pass, drive with the ball, or run a play. Each move comes in techniques your players learn as they level up (jump shot, bank shot, fadeaway, layup; bounce pass, lob, no-look; crossover, hesitation, spin, step-back; cut, backdoor, screen, pick and roll, give and go). The defense picks a stance (press, give space, deny the pass) and a defensive technique at the same time without seeing your move. Select any option to see what will happen: the route or shot drawn on the court and the exact odds the game uses. Then watch the play and read one line on why it went that way. No timers, no walls of text.
 
-**Play it:** https://fafidesplas.github.io/coolmath-turn-ball/
+[Play the original 3D game](https://fafidesplas.github.io/coolmath-turn-ball/classic/)
 
 **Pixel edition:** https://fafidesplas.github.io/coolmath-turn-ball/pixel/ (same rules, odds and techniques, drawn in pixel art; see below)
 
@@ -24,7 +32,7 @@ npm run sim       # headless balance simulator (options: --seed N --poss N --mat
 
 `npm run sim` needs Node 22.6 or newer (it runs the TypeScript rules directly).
 
-## Controls
+## Classic 3D controls
 
 - **Attack:** pick Shoot, Pass, Drive or Play, then one of the techniques the ball handler knows (one line each: when it is good, best odds). Pass, Drive and Play then show their targets as a row of buttons and as rings on the court. Selecting an option previews it; select it again or press GO to play it.
 - **Defense:** pick Press, Give space or Deny pass, then one of your team's defensive techniques, then GO.

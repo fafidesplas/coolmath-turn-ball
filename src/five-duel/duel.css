@@ -1,0 +1,100 @@
+#match{width:min(calc(100vw - 18px),calc((100dvh - 24px) * 1.305))}
+.matchup{background:#10233ce8;padding:.27em 1.3em;transform:skew(-6deg);font-weight:700}
+.matchup strong{color:#ff9979}
+.matchup span{border-left:1px solid #679ac4;padding-left:1em;color:var(--sky)}
+.foot{filter:drop-shadow(0 2px 2px #081626)}
+.foot button{color:var(--gold)}
+#review{width:100%;height:4.5cqw;border-top:.12cqw solid #5689ab;color:#dfeffa;background:#1a3b5d;display:flex;align-items:center;gap:1.5cqw;padding:0 2cqw;font-size:2cqw;line-height:1;text-align:left}
+#review:hover{background:#244f79}
+#review b{text-transform:uppercase;color:var(--gold)}
+#review strong{color:#ffae8b;text-transform:uppercase}
+#review::after{content:"History  ›";margin-left:auto;color:var(--sky);font-weight:700;text-transform:uppercase;white-space:nowrap}
+#guide{width:min(94vw,520px);overflow:auto}
+#guide nav{margin:.8em 0}
+#guide table{width:100%;border-collapse:collapse;font-size:min(4vw,18px)}
+#guide th,#guide td{padding:.12em;text-align:center}
+#guide th:first-child{text-align:left}
+#guide tr:nth-child(odd){background:#6389b326}
+#guide .focus{background:#679ac440}
+#guide article{border-bottom:1px solid #5486b2}
+#report .options{display:flex;justify-content:center;gap:1.4em;font-size:.86em;color:var(--sky)}
+@media(max-width:580px),(max-height:450px){
+  #match{width:min(calc(100vw - 16px),calc((100dvh - 18px) * 1.08))}
+}
+@container(max-width:550px){
+  #review{height:7.6cqw;font-size:2.85cqw}
+  #review::after{content:"›";font-size:5cqw}
+}
+
+/* Match the manga strips used on passes. The warm route belongs to Surge. */
+.pick.guard{--face:#bfebff;--tone:#fff}
+.guard .portrait{width:5.7cqw;flex:none;margin-right:.22cqw;clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.pick.guard.ready{--face:var(--gold)}
+.pick.guard:is(:hover,:focus-visible,.inspect){--face:#75e8ff;outline:.28cqw solid white;outline-offset:.32cqw}
+.away #call .identity{background:#1b5982}
+.read-key{height:100%;width:32cqw;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  background:linear-gradient(109deg,#6e281d,#a53a1f 94%,#ffb16b 94% 95%,transparent 95%)}
+.read-key b{font:italic 900 3cqw/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.read-key span{font-size:2cqw;display:flex;align-items:center;gap:1cqw}
+.read-key span::before{content:'';width:4cqw;border-top:.36cqw dashed #ffbf85}
+@container(max-width:550px){
+  .guard .portrait{width:6.4cqw}
+  .read-key b{font-size:3.55cqw}
+  .read-key span{font-size:2.9cqw}
+}
+.pick.guard::after{height:calc(1.74cqw + var(--reach))}
+.pick.guard[data-side=left]::after{left:calc(100% + var(--reach)/2)}
+.pick.guard[data-side=right]::after{left:calc(0px - var(--reach)/2)}
+.pick.guard:is([data-side=left],[data-side=right])::after{translate:-50% -50%}
+
+/* The read stays in place as the result arrives, through the next decision. */
+#review .verdict{flex:none;padding:.25em .6em;transform:skew(-9deg);color:#11243b;background:#ffbc83;font-weight:900;text-transform:uppercase}
+#review .matched{background:#83e5ff}
+#review .board{background:#d7e5ef}
+#review .finish{font-weight:700;font-size:2.17cqw;white-space:nowrap}
+#review .positive{color:#8bf2cc}
+#review .negative{color:#ffd2b8}
+#review .calls{white-space:nowrap;font-size:1.88cqw}
+#review .calls strong{margin-left:1cqw}
+#review .finish+.calls{border-left:1px solid #6492b5;padding-left:1.4cqw}
+@media (prefers-reduced-motion:no-preference){
+  #review .finish{animation:confirm-play .25s ease-out}
+}
+@keyframes confirm-play{from{transform:translateY(.32em);opacity:.5}}
+@container(max-width:550px){
+  #review .finish,#review .calls{font-size:2.95cqw}
+  #review .finish+.calls{display:none}
+}
+
+/* Inked callouts live in court coordinates, behind the next set of flags. */
+.court-read{
+  --accent:#7ce6ff;position:absolute;translate:-50% -100%;pointer-events:none;
+  width:max-content;white-space:nowrap;display:grid;justify-items:center;
+  text-transform:uppercase;font:italic 900 3.2cqw/1 'Barlow Condensed',sans-serif;
+  color:var(--ink);filter:drop-shadow(.18cqw .35cqw 0 #08182985);
+  animation:court-pop 1s both;
+}
+.court-read.open{--accent:#ffda50}
+.court-read.win{--accent:#7effc6}
+.court-read.loss{--accent:#ff996d}
+.court-read b,.court-read span{transform:skew(-10deg) rotate(-3deg);font-weight:900}
+.court-read b{background:var(--accent);border:.34cqw solid var(--ink);padding:.13em .52em .17em;letter-spacing:-.02em}
+.court-read span{font-size:.76em;background:var(--ink);color:#fff;padding:.14em .62em .16em;margin-bottom:-.1em}
+.court-read::after{content:'';position:relative;left:var(--tip);height:1.55cqw;width:2.1cqw;margin-top:-.14cqw;clip-path:polygon(0 0,100% 0,50% 100%);background:var(--ink)}
+.court-read.below{translate:-50% 0}
+.court-read.below::after{order:-1;rotate:180deg;margin:0 0 -.14cqw}
+@keyframes court-pop{
+  0%{scale:.72;opacity:0}
+  9%{scale:1.09;opacity:1}
+  16%,82%{scale:1;opacity:1}
+  100%{transform:translateY(-1.3cqw);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .court-read{animation-name:court-hold}
+}
+@keyframes court-hold{from,to{opacity:1}}
+
+#review:disabled::after{content:none}
+#review:disabled{opacity:1;cursor:default}
+#highlights{font-weight:700;color:#9beaff}
+#review.reel::after{content:"Exit  ×"}

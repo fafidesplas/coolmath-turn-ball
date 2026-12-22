@@ -118,7 +118,7 @@ function titleScreen() {
         ${coinsHTML()}
         <div class="progress">${save.beaten >= RIVALS.length ? `${icon('trophy', 18)} Champions` : `Next: <b>${esc(next.name)}</b>`}</div>
       </div>
-      <a class="classic" href="../">Classic 3D version</a>
+      <a class="classic" href="../classic/">Classic 3D version</a>
     </div>`, 'title');
   titleSprites(el.querySelector<HTMLCanvasElement>('#tsprites')!, next);
   el.querySelector('#snd')!.addEventListener('click', () => {
