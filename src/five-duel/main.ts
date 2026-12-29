@@ -11,14 +11,15 @@ import {sfx,unlockAudio} from '../audio';
 import {Game} from './game';
 import {highlights} from './highlights';
 import {attackGuide,type Guide} from './guides';
-import {face,accents,loadArtwork} from './closeup';
+import {face,accents,loadArtwork,loadPanels} from './closeup';
 import {feedback,onCourtRead} from './feedback';
 import {defenseMap,threatName} from './defense';
 import {positionFlags} from './flags';
 import {hoop,project,screen,spread} from './geometry';
 import {arena} from './transition';
 import './duel.css';
-import {shell,controls,get,review,log} from './ui';
+import './mobile.css';
+import {shell,controls,get,review,log,compact} from './ui';
 import {roster,surge,DUKE,FINN,KAI,N,names} from './team';
 import {pt,GLASS,setup,type State,type Point} from './plays';
 import {board,commit,resolve,seconds,liveBall,type Change,type Break,type History,type Play,type Defense} from './match';
@@ -37,15 +38,19 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
     }
   }
   overview();
-  const el=get('choices');
+  const el=get('choices'),hand=get('hand');
   return new Promise(resolve=>{
-    const btns:HTMLButtonElement[]=[];
+    const btns:HTMLButtonElement[]=[],cards:HTMLButtonElement[]=[];
     const previews=items.map(o=>game.plan(o.guide));
     const lanes=map?.lanes??previews.flatMap(p=>!p?[]:p.spark?[...p.points,p.spark]:p.points);
-    const layout=()=>positionFlags(btns,items,players,ring,lanes,map?.covers.map(c=>c.to));
+    const layout=()=>{
+      // On a phone the cards carry the names, so the pins stay out of the way.
+      btns.forEach(b=>{b.tabIndex=compact.matches?-1:0;b.ariaHidden=String(compact.matches);});
+      positionFlags(btns,items,players,ring,lanes,map?.covers.map(c=>c.to));
+    };
     const resize=new ResizeObserver(layout);
     for(const [index,o] of items.entries()){
-      const b=document.createElement('button');
+      const b=document.createElement('button'),card=document.createElement('button');
       b.className='pick'+(o.special?' ready':'')+(o.glass?' glass':'');
       const receiver=o.guide?.kind==='pass'?o.guide.to:undefined;
       const isPass=receiver!==undefined;
@@ -55,31 +60,47 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
         b.classList.add('passing');
         b.style.setProperty('--receiver',accents[receiver]);
       }else if(o.label==='Drive')b.classList.add('drive');
-      b.innerHTML=(map?face(o.who):isPass?face(receiver):'')+'<span><b>'+o.label+'</b><small>'+o.hint+'</small></span>';
-      b.setAttribute('aria-label',[o.label,roster[o.who].name,o.hint].join(' · '));
-      b.setAttribute('aria-description',o.detail);
+      const text='<span><b>'+o.label+'</b><small>'+o.hint+'</small></span>';
+      b.innerHTML=(map?face(o.who):isPass?face(receiver):'')+text+'<i class="pin">'+(isPass?roster[receiver].name:o.label)+'</i>';
+      card.className=b.className.replace('pick','card');
+      card.style.cssText=b.style.cssText;
+      card.innerHTML=face(o.who)+text;
       const explain=()=>{
         call(o.who,o.detail);
         if(map)game.defenseView({routes:map.routes,selected:map.covers[index]});
         else game.preview(previews[index]);
       };
-      const restore=()=>{if(b.isConnected)overview();};
-      b.onpointermove=e=>{if(e.pointerType==='mouse'&&!b.classList.contains('inspect')){
-        b.classList.add('inspect');explain();
-      }};
-      // A touch starts the preview. Lifting on the same flag still
-      // commits in one tap, dragging away cancels it.
-      b.onpointerdown=e=>{if(e.pointerType!=='mouse'){
-        if(b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId);
-        explain();
-      }};
-      b.onpointercancel=restore;
-      b.onpointerleave=()=>{b.classList.remove('inspect');restore();};
-      b.onfocus=()=>{if(b.matches(':focus-visible'))explain();};
-      b.onblur=restore;
-      b.onclick=()=>{sfx.tap();resize.disconnect();el.replaceChildren();if(map)game.defenseView();else game.preview();resolve(o.value);};
-      btns.push(b);el.append(b);
+      const hold=(on:boolean)=>[b,card].forEach(v=>v.classList.toggle('held',on));
+      const restore=()=>{hold(false);if(b.isConnected)overview();};
+      const choose=()=>{
+        // iOS suspends the audio when the game goes to the background.
+        unlockAudio();sfx.tap();resize.disconnect();el.replaceChildren();
+        // The cards stay in place during the play, with the choice lit.
+        hold(false);card.classList.add('chosen');cards.forEach(v=>{v.disabled=true;});
+        if(map)game.defenseView();else game.preview();
+        resolve(o.value);
+      };
+      for(const v of [b,card]){
+        v.setAttribute('aria-label',[o.label,roster[o.who].name,o.hint].join(' · '));
+        v.setAttribute('aria-description',o.detail);
+        v.onpointermove=e=>{if(e.pointerType==='mouse'&&!v.classList.contains('inspect')){
+          v.classList.add('inspect');explain();
+        }};
+        // A touch starts the preview. Lifting on the same flag still
+        // commits in one tap, dragging away cancels it.
+        v.onpointerdown=e=>{if(e.pointerType!=='mouse'){
+          if(v.hasPointerCapture(e.pointerId))v.releasePointerCapture(e.pointerId);
+          hold(true);explain();
+        }};
+        v.onpointercancel=restore;
+        v.onpointerleave=()=>{v.classList.remove('inspect');restore();};
+        v.onfocus=()=>{if(v.matches(':focus-visible'))explain();};
+        v.onblur=restore;
+        v.onclick=choose;
+      }
+      btns.push(b);el.append(b);cards.push(card);
     }
+    hand.replaceChildren(...cards);
     layout();resize.observe(el);
   });
 }
@@ -96,7 +117,8 @@ async function match(game:Game,firstAway:boolean){
   const scores=[0,0],history:History[]=[[],[]];
   let away=firstAway,left=30,half=1;
   log.length=0;
-  get('review').innerHTML='<b>Blind pick</b> Surge locks in before you choose.';
+  get('hand').replaceChildren();
+  get('review').innerHTML=compact.matches?'<b>Tip</b> Hold a card to preview the play.':'<b>Blind pick</b> Surge locks in before you choose.';
   function time(){
     get('time').textContent=clock(left);
     get('period').textContent=period(half)+' / ';
@@ -182,7 +204,7 @@ async function match(game:Game,firstAway:boolean){
     function reveal(){
       if(shown)return;
       shown=true;
-      const chance=r.shot?' · '+info.chance+' to score':'';
+      const chance=r.shot?'<span class="odds"> · '+info.chance+' to score</span>':'';
       strip.innerHTML=tag+`<span class="finish ${info.won!==away?'positive':'negative'}">${info.summary}${chance}</span>`+choices;
     }
     function done(extra=''){
@@ -264,6 +286,7 @@ async function run(){
   arena(get('stands') as HTMLCanvasElement);
   controls();
   const game=new Game(get('app')),report=get('report');
+  const panels=loadPanels();
   let menu=true,firstAway=false;
   for(;;){
     if(menu){
@@ -274,6 +297,7 @@ async function run(){
         get('go').addEventListener('click',()=>choose(false),{signal:events.signal});
         get('highlights').addEventListener('click',()=>choose(true),{signal:events.signal});
       });
+      await panels;
       get('menu').hidden=true;
       if(demo){
         unlockAudio();

@@ -6,6 +6,8 @@ Duel is the main game. Both sides choose in secret on each play. Play two 30-sec
 
 The site root and [5v5 Duel](https://fafidesplas.github.io/coolmath-turn-ball/5v5-duel/) share the same implementation in `src/five-duel/`. Run `node --experimental-strip-types 5v5-duel/check.mjs` to test the match rules and presentation.
 
+On phones (portrait up to 600 px wide, landscape up to 500 px tall) the plays are big cards outside the court and the court keeps small pins on the players. Hold a card to preview, slide off to cancel. Styles: `src/five-duel/mobile.css`; the same media query is `compact` in `ui.ts`.
+
 ## Classic 3D
 
 3x3 street hoops in 3D, one move at a time. Every possession is a short chain of decisions: shoot, pass, drive with the ball, or run a play. Each move comes in techniques your players learn as they level up (jump shot, bank shot, fadeaway, layup; bounce pass, lob, no-look; crossover, hesitation, spin, step-back; cut, backdoor, screen, pick and roll, give and go). The defense picks a stance (press, give space, deny the pass) and a defensive technique at the same time without seeing your move. Select any option to see what will happen: the route or shot drawn on the court and the exact odds the game uses. Then watch the play and read one line on why it went that way. No timers, no walls of text.

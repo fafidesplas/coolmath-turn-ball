@@ -21,6 +21,7 @@ export async function highlights(game:Game,call:(id:number,text:string)=>void){
   get('phase').textContent='Highlights';
   get('surface').style.setProperty('--seconds','"24"');
   get('us').textContent=get('them').textContent='0';
+  get('hand').replaceChildren();
   game.prepare(0);
   async function start(away:boolean){
     get('time').textContent='Demo';

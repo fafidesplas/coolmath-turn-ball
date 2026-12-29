@@ -2,6 +2,8 @@ import {soundOn,setSound,unlockAudio,sfx} from '../audio';
 import {icon} from '../pixel/pxicons';
 import {face} from './closeup';
 import {roster,surge,names,skills} from './team';
+// Phone layout, the same query as mobile.css.
+export const compact=matchMedia('(max-width:600px) and (orientation:portrait),(max-height:500px) and (orientation:landscape)');
 export const get=(id:string)=>document.getElementById(id)!;
 const ico=(name:string)=>icon(name,32);
 export function shell(){
@@ -19,6 +21,7 @@ export function shell(){
       </div>
       <div id="call" role="status"></div>
       <button id="review" aria-label="View play history" aria-live="polite" aria-atomic="true"></button>
+      <div id="hand" role="group" aria-label="Plays"></div>
     </section>
     <section id="menu">
       <header id="tools">
@@ -56,6 +59,8 @@ export function controls(){
   document.querySelectorAll<HTMLButtonElement>('.starter').forEach((b,i)=>b.onclick=()=>open('ratings',i));
   document.querySelectorAll<HTMLButtonElement>('.help').forEach(b=>b.onclick=()=>open('rules'));
   get('review').onclick=review;
+  // A long press previews a play. It must not open the browser's menu.
+  for(const id of ['hand','choices'])get(id).oncontextmenu=e=>e.preventDefault();
   get('rival').textContent='Surge';
   get('match').style.setProperty('--visitor','#cb3227');
   dialog().onclick=e=>{if(e.target===dialog())dialog().close();};

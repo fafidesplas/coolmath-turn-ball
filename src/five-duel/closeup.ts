@@ -5,11 +5,13 @@ const art=import.meta.glob<string>('./panels/arena-*.webp',{eager:true,query:'?u
 const starters=new URL('./starters-natural.webp',import.meta.url).href;
 export const accents=['#a4e7bd','#ffce3c','#ff8467','#96dbed','#b3dc66','#ffad55','#87d5ed','#ff8664'];
 
-export function loadArtwork(){
-  return Promise.all([...Object.values(art),starters,new URL('./arena-natural.webp',import.meta.url).href].map(src=>{
-    const im=new Image();im.src=src;return im.decode();
-  }));
-}
+const load=(urls:string[])=>Promise.all(urls.map(src=>{
+  const im=new Image();im.src=src;return im.decode();
+}));
+// The menu needs the lineup and the court. The manga strips are most of the
+// download, so they load behind it. A strip that fails must not stop a match.
+export const loadArtwork=()=>load([starters,new URL('./arena-natural.webp',import.meta.url).href]);
+export const loadPanels=()=>load(Object.values(art)).catch(()=>{});
 
 // Keep the same crop in small passing flags, the lineup and the full manga cut-in.
 export function face(id:number){
