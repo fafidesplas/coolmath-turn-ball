@@ -5,17 +5,19 @@ type Box=Point & {w:number;h:number};
 type Flag=Box & {side:'above'|'below'|'left'|'right'};
 const touches=(a:Box,b:Box,gap=0)=>
   Math.abs(a.x-b.x)*2<a.w+b.w+2*gap && Math.abs(a.y-b.y)*2<a.h+b.h+2*gap;
-const outside=(a:Box)=>a.x-a.w/2<2||a.x+a.w/2>W-2||a.y-a.h/2<2||a.y+a.h/2>H-2;
+type Window={left:number;right:number};
+const full:Window={left:0,right:W};
+const outside=(a:Box,v:Window)=>a.x-a.w/2<v.left+2||a.x+a.w/2>v.right-2||a.y-a.h/2<2||a.y+a.h/2>H-2;
 
 // Try positions beside each player before moving a label across a lane.
 // Look at all the flags together, including the one over the backboard.
-export function arrange(items:{at:Point;glass?:boolean;w:number;h:number}[],players:Point[],ring?:Point,lanes:Point[]=[],shields:Point[]=[]){
+export function arrange(items:{at:Point;glass?:boolean;w:number;h:number}[],players:Point[],ring?:Point,lanes:Point[]=[],shields:Point[]=[],view=full){
   const blocks=players.map(p=>({x:p.x,y:p.y-14,w:22,h:34}));
   if(ring)blocks.push({x:ring.x+(ring.x<W/2?-6:6),y:ring.y-8,w:27,h:44});
   const options=items.map(({at,glass,w,h})=>{
     if(glass){
       const x=at.x+(at.x<W/2?-23:23);
-      const board:Flag={x:Math.min(W-w/2-4,Math.max(w/2+4,x)),y:at.y-56-h/2,side:'above',w,h};
+      const board:Flag={x:Math.min(view.right-w/2-4,Math.max(view.left+w/2+4,x)),y:at.y-56-h/2,side:'above',w,h};
       return [board,{...board,y:h/2+5}];
     }
     const below:Flag={x:at.x,y:at.y+9+h/2,w,h,side:'below'};
@@ -47,11 +49,11 @@ export function arrange(items:{at:Point;glass?:boolean;w:number;h:number}[],play
       const lines=lanes.filter(p=>inBox(p,3)).length;
       return (i<23?i:18+(i-23)*.5)+(lines?12+lines*3:0)+
         shields.filter(p=>inBox(p,9)).length*385+blocks.filter(b=>touches(a,b,3)).length*16+
-        blocks.filter(b=>touches(a,b)).length*600+(outside(a)?5000:0);
+        blocks.filter(b=>touches(a,b)).length*600+(outside(a,view)?5000:0);
     }
     const crosses=lanes.some(p=>Math.abs(p.x-a.x)<a.w/2+5&&Math.abs(p.y-a.y)<a.h/2+5);
     return i+(crosses?13:0)+blocks.filter(b=>touches(a,b,3)).length*16+
-      blocks.filter(b=>touches(a,b)).length*80+(outside(a)?500:0);
+      blocks.filter(b=>touches(a,b)).length*80+(outside(a,view)?500:0);
   }));
   let cost=Infinity,best:Flag[]=[];
   const place=(chosen:Flag[],score:number)=>{
@@ -66,13 +68,13 @@ export function arrange(items:{at:Point;glass?:boolean;w:number;h:number}[],play
   return best;
 }
 
-export function positionFlags(buttons:HTMLButtonElement[],items:{at:Point;glass?:boolean}[],players:Point[],ring?:Point,lanes:Point[]=[],shields:Point[]=[]){
+export function positionFlags(buttons:HTMLButtonElement[],items:{at:Point;glass?:boolean}[],players:Point[],ring?:Point,lanes:Point[]=[],shields:Point[]=[],view=full){
   const parent=buttons[0].parentElement!;
   const scale=W/parent.getBoundingClientRect().width;
   const flags=arrange(items.map((item,i)=>{
     const rect=buttons[i].getBoundingClientRect();
     return {...item,w:rect.width*scale,h:rect.height*scale};
-  }),players,ring,lanes,shields);
+  }),players,ring,lanes,shields,view);
   flags.forEach(({x,y,side},i)=>{
     const el=buttons[i],{at,glass}=items[i];
     const hit=glass?pt(at.x+(at.x<W/2?-6:6),at.y-9):pt(at.x,at.y-13);

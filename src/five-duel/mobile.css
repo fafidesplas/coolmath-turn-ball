@@ -1,6 +1,7 @@
 /* Phones. The plays become big cards under the thumb and the court keeps
    small pins on the players. The same query lives in ui.ts (compact). */
 #hand,.pick .pin{display:none}
+#stage{position:absolute;inset:0;container-type:inline-size}
 #app:empty::before{content:'Loading…';position:absolute;inset:0;display:grid;place-items:center;font:italic 900 28px 'Barlow Condensed',sans-serif;color:var(--gold)}
 
 @media (max-width:600px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
@@ -35,7 +36,6 @@
   #review:disabled::after{content:none}
   #review.reel::after{font-size:16px}
   #review .finish,#review .calls{font-size:16px;white-space:normal}
-  .court-read{font-size:3.9cqw}
 
   /* Pins: one line over the player, still tappable. */
   .pick{font-size:max(12px,2.4cqw)}
@@ -70,10 +70,22 @@
 
 @media (max-width:600px) and (orientation:portrait){
   #match{width:100%;height:100dvh;padding:var(--t) 0 var(--b);
-    grid-template:"hud" 54px "court" auto "call" clamp(52px,10dvh,84px) "review" 44px "hand" minmax(0,1fr) / 100%}
-  #hand{padding:10px 10px 12px}
+    grid-template:"hud" 54px "court" var(--tall) "call" var(--say) "review" 44px "hand" minmax(0,1fr) / 100%;
+    --say:clamp(50px,8dvh,72px);
+    /* As tall as the cards allow, never narrower than one attack. */
+    --tall:clamp(56.8vw,calc(100dvh - var(--t) - var(--b) - 98px - var(--say) - 136px),84vw)}
+  #court{height:100%;aspect-ratio:auto}
+  #stage{right:auto;aspect-ratio:500/284}
+  /* Three upright cards take half the height of three rows. */
+  #hand{padding:8px 8px 10px;flex-direction:row}
+  .card{flex-direction:column;align-items:stretch;justify-content:flex-end;max-height:260px;border-left:0;border-top:5px solid var(--face)}
+  .card .portrait{inset:0 0 50px;width:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+  .card>span:last-child{margin:0;padding:0 4px 7px;text-align:center}
+  #hand .card b{font-size:clamp(17px,5.6vw,24px);white-space:nowrap}
+  .card small{font-size:clamp(14px,4.2vw,17px);white-space:nowrap}
+  .card.ready b::before{position:absolute;top:12px;right:8px;margin:0;font-size:18px;-webkit-text-stroke:4px var(--ink);paint-order:stroke}
   #call{border-bottom:1px solid #5689ab}
-  #match:has(#review.reel){grid-template-rows:54px auto 72px 48px 0;align-content:center}
+  #match:has(#review.reel){grid-template-rows:54px var(--tall) 72px 48px 0;align-content:center}
   #match:has(#review.reel) #hand{display:none}
 }
 

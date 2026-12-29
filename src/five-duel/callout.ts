@@ -1,4 +1,5 @@
 import type {Court} from './court';
+import type {View} from './view';
 import {H,W} from './geometry';
 import type {OnCourtRead} from './feedback';
 
@@ -11,8 +12,10 @@ export class Callout {
   private read?:OnCourtRead;
   private court:Court;
   private gap=0;
-  constructor(root:HTMLElement,court:Court){
-    this.host=root.querySelector('#court')!;
+  private view:View;
+  constructor(root:HTMLElement,court:Court,view:View){
+    this.view=view;
+    this.host=root.querySelector('#stage')!;
     this.court=court;
   }
   clear(){
@@ -77,7 +80,7 @@ export class Callout {
     const el=this.bubble;
     if(!el)return;
     const {x,y}=this.locate();
-    const cx=Math.max(68,Math.min(W-68,x));
+    const cx=Math.max(this.view.left+68,Math.min(this.view.right-68,x));
     el.style.left=100*cx/W+'%';
     el.style.top=100*Math.max(el.childElementCount===2?46:32,y-this.gap)/H+'%';
     el.style.setProperty('--tip',(x-cx)*100/W+'cqw');

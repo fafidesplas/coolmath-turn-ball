@@ -5,13 +5,14 @@ import { releaseIndex, tagLen } from '../pixel/sprites';
 import type {MapView} from './defense';
 import {Callout} from './callout';
 import { Court } from './court';
+import { View } from './view';
 import { dunkPose, shotPose } from './finish';
 import type { Guide, Preview } from './guides';
 import {beatGuard} from './feedback';
 import { setupCloseup } from './closeup';
 import { arc, ease, movement, range } from './motion';
 import { stance, takeoff, type FinishResult } from './reads';
-import { camera, center, depth, half, scale, middle, lanes, outlets, outletSide, runLane, spread, up, W } from './geometry';
+import { camera, center, depth, half, scale, middle, lanes, outlets, outletSide, runLane, spread, up } from './geometry';
 import { liveBall, type Break,type Result, type Change, type Defense, type Response } from './match';
 import {N,RUDY,JAX,roster} from './team';
 import { KAI, FINN, DUKE, defenders, dist, mix, pt, rim, spot, unit,
@@ -22,6 +23,7 @@ const loop=(tag:string, seconds:number, delay=.077)=>(seconds/delay)%tagLen(tag)
 export class Game {
   private court: Court;
   readonly callout:Callout;
+  readonly view:View;
   private panel: ReturnType<typeof setupCloseup>;
   private rules: HTMLDialogElement;
   private banner: HTMLElement;
@@ -56,7 +58,8 @@ export class Game {
   private offBall?: (t:number)=>void;
   constructor(root:HTMLElement) {
     this.court=new Court(root.querySelector('#wood')!);
-    this.callout=new Callout(root,this.court);
+    this.view=new View(root,this.court);
+    this.callout=new Callout(root,this.court,this.view);
     this.panel=setupCloseup(root);
     this.rules=root.querySelector('#guide')!;
     this.banner=root.querySelector('#banner')!;
@@ -65,6 +68,12 @@ export class Game {
   defenseView(map?:MapView){
     this.court.map=map;
     this.court.draw();
+  }
+  handler(){
+    const c=this.court,v=c.players[c.carrier];
+    if(!v)return;
+    const p=c.project(v.p);
+    return pt(p.x-c.scroll,p.y);
   }
   plan(guide?:Guide){
     return guide&&this.court.plan(guide);
@@ -96,6 +105,7 @@ export class Game {
           this.offBall?.(c.time);
           update(t);
           c.draw();
+          this.view.follow(frame);
           this.callout.track();
           if(u>=1){ resolve(); return; }
         }
@@ -143,6 +153,7 @@ export class Game {
     points.forEach((p,i)=>c.atRest(i,p));
     c.ball=pt(middle,center-16);
     c.draw();
+    this.view.center();
   }
   async jumpBall(away:boolean,announce:()=>void){
     const c=this.court;
@@ -441,7 +452,7 @@ export class Game {
     const x=ids.reduce((sum,id)=>sum+c.project(c.players[id].p).x,0)/ids.length-c.scroll;
     const reverse=flip??(kind==='steal'?!c.away:c.away);
     this.spotlight(ids,cue);
-    this.panel.action(kind,x<W/2,reverse,cue);
+    this.panel.action(kind,this.view.at(x)<.5,reverse,cue);
     return true;
   }
   private portrait(i:number,title:string){
@@ -449,7 +460,7 @@ export class Game {
     if(c.reduced || c.away!==(i>=N))return;
     const p=c.project(c.players[i].p);
     this.spotlight([i],'feature');
-    this.panel.show(i%N,roster[i%N].no,title,p.x-c.scroll<W/2,p.y>145);
+    this.panel.show(i%N,roster[i%N].no,title,this.view.at(p.x-c.scroll)<.5,p.y>145);
   }
   // Continue the off-ball action after a read. Wings drift in for the
   // rebound and markers recover toward the paint, then settle onto both feet.

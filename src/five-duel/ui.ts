@@ -16,8 +16,8 @@ export function shell(){
         <div class="team them"><b id="them">0</b><span id="rival"></span><svg aria-hidden="true" viewBox="-16 -13 32 27"><path fill="currentColor" d="M-16 7 C-7 6 -7 -12 7 -10 Q13 -9 14 -3 Q9 -7 5 -2 Q4 2 11 2 L15 1 Q8 10 -2 6 L-8 5 Z M-13 9 Q-5 5 0 8 Q6 11 11 7 Q6 14 -2 11 Q-6 9 -13 9"/></svg></div>
         <div class="controls"><button class="audio"></button><button class="help" aria-label="How to play">?</button></div>
       </header>
-      <div id="court"><div id="surface" aria-hidden="true"></div><canvas id="wood" aria-label="White attacks right and defends left. Gold marks the ball handler."></canvas>
-        <div id="choices" role="group" aria-label="Plays"></div><div id="banner" role="status"></div>
+      <div id="court"><div id="stage"><div id="surface" aria-hidden="true"></div><canvas id="wood" aria-label="White attacks right and defends left. Gold marks the ball handler."></canvas>
+        <div id="choices" role="group" aria-label="Plays"></div></div><div id="banner" role="status"></div>
       </div>
       <div id="call" role="status"></div>
       <button id="review" aria-label="View play history" aria-live="polite" aria-atomic="true"></button>

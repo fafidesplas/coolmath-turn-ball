@@ -38,7 +38,7 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
     }
   }
   overview();
-  const el=get('choices'),hand=get('hand');
+  const el=get('choices'),hand=get('hand'),{view}=game;
   return new Promise(resolve=>{
     const btns:HTMLButtonElement[]=[],cards:HTMLButtonElement[]=[];
     const previews=items.map(o=>game.plan(o.guide));
@@ -46,7 +46,7 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
     const layout=()=>{
       // On a phone the cards carry the names, so the pins stay out of the way.
       btns.forEach(b=>{b.tabIndex=compact.matches?-1:0;b.ariaHidden=String(compact.matches);});
-      positionFlags(btns,items,players,ring,lanes,map?.covers.map(c=>c.to));
+      positionFlags(btns,items,players,ring,lanes,map?.covers.map(c=>c.to),{left:view.goal,right:view.goal+view.span});
     };
     const resize=new ResizeObserver(layout);
     for(const [index,o] of items.entries()){
@@ -74,7 +74,7 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
       const restore=()=>{hold(false);if(b.isConnected)overview();};
       const choose=()=>{
         // iOS suspends the audio when the game goes to the background.
-        unlockAudio();sfx.tap();resize.disconnect();el.replaceChildren();
+        unlockAudio();sfx.tap();resize.disconnect();view.onResize=undefined;el.replaceChildren();
         // The cards stay in place during the play, with the choice lit.
         hold(false);card.classList.add('chosen');cards.forEach(v=>{v.disabled=true;});
         if(map)game.defenseView();else game.preview();
@@ -101,6 +101,10 @@ function pick<T>(game:Game,items:Pick<T>[],who:number,cue:string,players:Point[]
       btns.push(b);el.append(b);cards.push(card);
     }
     hand.replaceChildren(...cards);
+    // Keep the ball, the options and their routes in the frame.
+    const handler=game.handler();
+    view.fit([...items.map(o=>o.at),...(handler?[handler]:[])],ring?[...lanes,ring]:lanes);
+    view.onResize=layout;
     layout();resize.observe(el);
   });
 }
